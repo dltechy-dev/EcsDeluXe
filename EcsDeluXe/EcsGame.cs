@@ -4,17 +4,21 @@ using Microsoft.Xna.Framework.Input;
 
 namespace EcsDeluXe;
 
-public class Game1 : Game
+public abstract class EcsGame : Game
 {
-    private GraphicsDeviceManager _graphics;
-    private SpriteBatch _spriteBatch;
+    protected GraphicsDeviceManager _graphics;
+    protected SpriteBatch _spriteBatch;
 
-    public Game1()
+    public EcsGame()
     {
+        RegisterComponents();
+
         _graphics = new GraphicsDeviceManager(this);
         Content.RootDirectory = "Content";
         IsMouseVisible = true;
     }
+
+    protected abstract void RegisterComponents();
 
     protected override void Initialize()
     {
