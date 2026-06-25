@@ -14,4 +14,9 @@ public static class ComponentRegistry
             ComponentBitOffsets.Add(componentTypes[typeIndex], ComponentBitOffsets.Count);
         }
     }
+
+    public static void Register(Func<ComponentStorage>[] ceateActions)
+    {
+        ComponentStorageFactory.Register(ceateActions);
+    }
 }

@@ -163,6 +163,21 @@ public sealed partial class {{className}} : {{_gameClassName}}
 
         sb.AppendLine($$"""
         ]);
+
+        {{_registryClassName}}.Register([
+""");
+
+        for (int symbolIndex = 0; symbolIndex < orderedSymbols.Count; symbolIndex++)
+        {
+            string componentType = orderedSymbols[symbolIndex].ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+
+            sb.Append("            static () => new ComponentStorage<");
+            sb.Append(componentType);
+            sb.AppendLine(">(),");
+        }
+
+        sb.AppendLine($$"""
+        ]);
     }
 """);
     }
