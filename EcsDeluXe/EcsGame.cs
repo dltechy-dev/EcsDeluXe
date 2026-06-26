@@ -1,7 +1,7 @@
 ﻿using EcsDeluXe.Entities;
+using EcsDeluXe.Systems;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
-using Microsoft.Xna.Framework.Input;
 
 namespace EcsDeluXe;
 
@@ -11,6 +11,8 @@ public abstract class EcsGame : Game
     protected SpriteBatch _spriteBatch;
 
     protected EntityManager _entityManager;
+
+    protected SystemManager _systemManager;
 
     public EcsGame()
     {
@@ -23,40 +25,59 @@ public abstract class EcsGame : Game
 
     protected abstract void RegisterComponents();
 
-    protected override void Initialize()
+    protected sealed override void Initialize()
     {
         _entityManager = new();
+
+        _systemManager = new();
+
+        Init();
 
         base.Initialize();
     }
 
-    protected override void LoadContent()
+    protected virtual void Init()
+    {
+    }
+
+    protected sealed override void LoadContent()
     {
         _spriteBatch = new SpriteBatch(GraphicsDevice);
 
-        // TODO: use this.Content to load your game content here
+        Load();
     }
 
-    protected override void UnloadContent()
+    protected virtual void Load()
     {
+    }
+
+    protected sealed override void UnloadContent()
+    {
+        Unload();
+
         _entityManager.UnloadAll();
+        _systemManager.Unload();
     }
 
-    protected override void Update(GameTime gameTime)
+    protected virtual void Unload()
     {
-        if (GamePad.GetState(PlayerIndex.One).Buttons.Back == ButtonState.Pressed || Keyboard.GetState().IsKeyDown(Keys.Escape))
-            Exit();
+    }
 
+    protected sealed override void Update(GameTime gameTime)
+    {
         _entityManager.ProcessDeferredEntityActions();
+        _systemManager.ProcessDeferredSystemActions();
+
+        _systemManager.Update(this, _entityManager, _systemManager, gameTime);
 
         base.Update(gameTime);
     }
 
-    protected override void Draw(GameTime gameTime)
+    protected sealed override void Draw(GameTime gameTime)
     {
         GraphicsDevice.Clear(Color.CornflowerBlue);
 
-        // TODO: Add your drawing code here
+        _systemManager.Draw(this, _entityManager, _systemManager, _spriteBatch, gameTime);
 
         base.Draw(gameTime);
     }

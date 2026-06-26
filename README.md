@@ -5,6 +5,14 @@ An ECS engine for C# and MonoGame, designed for performance without sacrificing 
 - [Installation](#installation)
 - [Extending EcsGame](#extending-ecsgame)
 - [Creating Components](#creating-components)
+- [Systems](#systems)
+  - [Creating Entity Systems](#creating-entity-systems)
+  - [Registering Systems](#registering-systems)
+  - [Managing Systems](#managing-systems)
+  - [Entity System Execution](#entity-system-execution)
+  - [Organizing System Data](#organizing-system-data)
+  - [Caching Spans](#caching-spans)
+  - [Custom Systems](#custom-systems)
 - [Deferred Entity Operations](#deferred-entity-operations)
   - [Custom Deferred Actions](#custom-deferred-actions)
 - [Working with Entities](#working-with-entities)
@@ -49,46 +57,34 @@ public sealed partial class Game1 : EcsGame
 }
 ```
 
-`EcsGame` comes with the standard MonoGame lifecycle methods already implemented, so you only need to override the ones your game actually uses.
-
-The most commonly overridden methods are:
+`EcsGame` exposes the following lifecycle methods for customization:
 
 | Method | Description |
 |--------|-------------|
-| `Initialize()` | Perform one-time game initialization. |
-| `LoadContent()` | Load textures, fonts, sounds, and other assets. |
-| `Update(GameTime)` | Update game logic every frame. |
-| `Draw(GameTime)` | Render the current frame. |
+| `Init()` | Perform one-time game initialization. |
+| `Load()` | Load assets and register systems. |
+| `Unload()` | Release resources before the game closes. |
 
-When overriding these methods, always call the base implementation.
-
-For `LoadContent()`, call the base method **first** so `EcsGame` can initialize the shared `SpriteBatch`, allowing your implementation to use the protected `_spriteBatch` field.
+Example:
 
 ```csharp
-protected override void LoadContent()
+protected override void Load()
 {
-    base.LoadContent();
-
     // Load textures, sounds, fonts...
 }
 ```
 
-For `Initialize()`, `Update()`, and `Draw()`, call the base method **last** so your custom code runs before the engine finishes its own logic.
+The MonoGame game loop is managed internally by `EcsGame`, so the standard MonoGame lifecycle methods are sealed.
 
-```csharp
-protected override void Update(GameTime gameTime)
-{
-    // Custom update logic
+Gameplay should instead be implemented using systems.
 
-    base.Update(gameTime);
-}
-```
+`EcsGame` also provides the following shared objects:
 
-`EcsGame` also provides a protected `_entityManager` field for creating and managing entities.
+- `_entityManager` – Creates and manages entities.
+- `_systemManager` – Registers and executes systems.
+- `_spriteBatch` – Shared `SpriteBatch` for rendering.
 
-It is initialized automatically during `Initialize()`, so it is safe to use in `LoadContent()`, `Update()`, `Draw()`, and any methods called after initialization.
-
-You should use this instance instead of creating your own `EntityManager`.
+Use these protected instances instead of creating your own.
 
 ---
 
@@ -113,13 +109,333 @@ No registration code or runtime reflection is required.
 
 ---
 
+## Systems
+
+Systems contain your game's behavior.
+
+They operate on entities, perform game logic, and produce rendering.
+
+EcsDeluXe provides two categories of systems:
+
+- **Entity Systems** — Automatically iterate over every entity matching a component signature.
+- **Custom Systems** — Execute once per frame without automatic entity iteration.
+
+Entity systems should be preferred whenever possible, as they encourage efficient data-oriented code.
+
+---
+
+### Creating Entity Systems
+
+Entity update systems inherit from `EcsEntityUpdateSystem` and entity draw systems inherit from `EcsEntityDrawSystem`.
+
+Specify the component types the system should process by passing them to the base constructor.
+
+```csharp
+public sealed class MovementSystem : EcsEntityUpdateSystem<MovementSystem.State>
+{
+    public ref struct State
+    {
+    }
+
+    public MovementSystem() : base(typeof(Transform), typeof(Velocity))
+    {
+    }
+
+    public override void Begin(..., ref State state)
+    {
+        // Runs once before entity iteration.
+        // Initialize state data here.
+    }
+
+    public override void ProcessArchetypeChange(..., ref State state)
+    {
+        // Runs whenever the current archetype changes.
+        // Useful for caching entity spans or component spans inside state.
+    }
+
+    public override void UpdateEntity(..., ref State state)
+    {
+        // Runs for every matching entity.
+    }
+
+    public override void End(..., ref State state)
+    {
+        // Runs once after entity iteration.
+        // Release state resources here.
+    }
+}
+```
+
+If your system doesn't require per-frame state, inherit from the non-generic base class instead.
+
+```csharp
+public sealed class MovementSystem : EcsEntityUpdateSystem
+{
+    public MovementSystem() : base(typeof(Transform), typeof(Velocity))
+    {
+    }
+
+    public override void UpdateEntity(...)
+    {
+        // Process matching entities.
+    }
+}
+```
+
+The non-generic version also provides `Begin()`, `ProcessArchetypeChange()`, and `End()` without the `State` parameter.
+
+---
+
+### Registering Systems
+
+Systems are typically registered during `Load()`.
+
+```csharp
+protected override void Load()
+{
+    _systemManager.AddUpdateSystem<MovementSystem>();
+
+    _systemManager.AddDrawSystem<RenderSystem>();
+}
+```
+
+If a system requires constructor parameters or additional initialization, create it manually before registering it.
+
+```csharp
+protected override void Load()
+{
+    // If you implemented a custom constructor for your system.
+    MovementSystem movementSystem = new(movementState);
+
+    _systemManager.AddUpdateSystem(movementSystem);
+
+    // If you implemented a custom Initialize(...) method for your system.
+    // Note: The default Initialize() method will still be called by the engine automatically.
+    RenderSystem renderSystem = new();
+    renderSystem.Initialize(renderState);
+
+    _systemManager.AddDrawSystem(renderSystem);
+}
+```
+
+You can also specify a custom execution order.
+
+The default execution order is **0**.
+
+Systems execute in ascending order.
+
+Systems sharing the same execution order execute in registration order.
+
+```csharp
+_systemManager.AddUpdateSystem<HitCheckSystem>(100);
+
+// Runs before HitCheckSystem.
+_systemManager.AddUpdateSystem<InputSystem>(-100);
+
+// Runs before HitCheckSystem, but after InputSystem.
+MovementSystem movementSystem = new(movementState);
+
+_systemManager.AddUpdateSystem(movementSystem, 0);
+
+// Runs directly after InputSystem since it has the same execution order.
+_systemManager.AddUpdateSystem<ExitInputSystem>(-100);
+```
+
+This is useful whenever one system depends on the results of another.
+
+For example:
+
+1. Read player input.
+2. Update movement.
+3. Resolve collisions.
+4. Update animations.
+
+---
+
+### Managing Systems
+
+Systems can be added, removed, paused, and resumed at runtime.
+
+```csharp
+_systemManager.RemoveUpdateSystem<MovementSystem>();
+
+_systemManager.PauseUpdateSystem<MovementSystem>();
+
+_systemManager.ResumeUpdateSystem<MovementSystem>();
+```
+
+Entire groups of systems can also be paused or resumed.
+
+```csharp
+_systemManager.PauseAllUpdateSystems();
+
+_systemManager.ResumeAllUpdateSystems();
+```
+
+Equivalent methods are available for draw systems.
+
+- `RemoveDrawSystem()`
+- `PauseDrawSystem()`
+- `ResumeDrawSystem()`
+- `PauseAllDrawSystems()`
+- `ResumeAllDrawSystems()`
+
+Paused systems remain registered but are skipped until resumed.
+
+This is useful for temporarily disabling gameplay while leaving menus, UI, or debugging systems active.
+
+> **Note**
+>
+> Adding, removing, pausing, and resuming systems are automatically synchronized by the engine.
+>
+> These operations can safely be requested while systems are executing and are applied at the beginning of the next frame.
+
+---
+
+### Entity System Execution
+
+Entity systems execute in four stages:
+
+```text
+Begin()
+    ↓
+ProcessArchetypeChange()
+    ↓
+UpdateEntity() / DrawEntity()
+    ↓
+End()
+```
+
+| Stage | Typical Use |
+|-------|-------------|
+| **Begin** | Read global state and initialize per-frame data. |
+| **ProcessArchetypeChange** | Cache entity spans and component spans for the current archetype. |
+| **UpdateEntity / DrawEntity** | Process every matching entity. |
+| **End** | Perform work that should happen once after entity iteration. |
+
+---
+
+### Organizing System Data
+
+Entity systems naturally separate data into three lifetimes.
+
+| Lifetime | Store It In |
+|----------|-------------|
+| Persistent between frames | System instance fields |
+| Temporary for one execution | `TState` |
+| Temporary for one entity | Local variables |
+
+`TState` may be declared as a `ref struct`, allowing it to safely store `Span<T>` values without heap allocations.
+
+It is commonly used to cache:
+
+- Entity spans
+- Component spans
+- Input state
+- Viewport information
+- Frequently reused values
+
+```csharp
+public sealed class System : EcsEntityUpdateSystem<System.State>
+{
+    // Persistent state
+    // Persistent data usually belongs in components.
+    // System fields are best reserved for data that doesn't naturally
+    // belong to an entity, such as counters, random generators,
+    // or cached entity references.
+    private int _frameNumber = 0;
+
+    public ref struct State
+    {
+        // Per-frame state
+        // Think of its variables as the ones outside the entity iteration loop.
+        // Its instance exists only while the system is executing.
+        public bool IsLeftClickPressed;
+
+        public Span<Entity> Entities;
+
+        public Span<Transform> Transforms;
+        public Span<Velocity> Velocities;
+    }
+
+    public override void UpdateEntity(..., Archetype archetype, int archetypeEntityIndex, ref State state)
+    {
+        // Per-entity state
+        // These reset for every entity unlike the ones above.
+        ref var entity = ref state.Entities[archetypeEntityIndex];
+
+        ref var transform = ref state.Transforms[archetypeEntityIndex];
+        ref var velocity = ref state.Velocities[archetypeEntityIndex];
+    }
+}
+```
+
+As a general guideline:
+
+- Components store game state.
+- System fields store persistent system state.
+- `TState` stores temporary per-frame state.
+- Local variables store temporary per-entity state.
+
+---
+
+### Caching Spans
+
+When processing a new archetype, cache entity spans and component spans once before iterating its entities.
+
+```csharp
+public override void ProcessArchetypeChange(...)
+{
+    state.Entities = archetype.GetEntitySpan();
+
+    state.Transforms = archetype.GetComponentSpan<Transform>();
+    state.Velocities = archetype.GetComponentSpan<Velocity>();
+}
+```
+
+This avoids repeatedly looking up component storage while processing every entity.
+
+---
+
+### Custom Systems
+
+Custom update systems inherit from `EcsCustomUpdateSystem` and custom draw systems inherit from `EcsCustomDrawSystem`.
+
+Unlike entity systems, they execute once per frame without automatically iterating entities.
+
+```csharp
+public sealed class CameraSystem : EcsCustomUpdateSystem
+{
+    public override void Update(...)
+    {
+        // Custom update logic.
+    }
+}
+```
+
+Use custom systems for logic that:
+
+- Doesn't naturally operate on groups of entities.
+- Operates on specific entities.
+- Requires a specialized execution flow.
+
+> **Recommendation**
+>
+> Prefer entity systems for most gameplay logic.
+>
+> They automatically iterate matching entities and encourage efficient data-oriented code.
+>
+> Reserve custom systems for cases where automatic entity iteration is unnecessary or a specialized execution flow is required.
+
+---
+
 ## Deferred Entity Operations
 
 EcsDeluXe defers structural entity changes by default.
 
 Creating entities, destroying entities, adding components, and removing components are automatically queued and processed at the beginning of the next frame.
 
-This allows you to safely modify entities without worrying about invalidating ongoing processing.
+This allows systems to safely modify entities while other systems, or even themselves, are iterating over entities.
 
 The deferred methods are the recommended API for most gameplay code.
 
