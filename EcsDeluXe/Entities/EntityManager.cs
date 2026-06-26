@@ -8,22 +8,43 @@ namespace EcsDeluXe.Entities;
 
 public sealed class EntityManager
 {
+    private enum EntityActionType
+    {
+        Load,
+        AddComponents,
+        RemoveComponents,
+        Unload,
+        Custom,
+    }
+
     public delegate void EntityAction(EntityManager entityManager, Entity entity);
+
+    private readonly struct DeferredEntityActionEntry(Entity entity, in ComponentSignature signature, EntityActionType entityActionType, EntityAction entityAction)
+    {
+        public readonly Entity Entity = entity;
+        public readonly ComponentSignature Signature = signature;
+        public readonly EntityActionType EntityActionType = entityActionType;
+        public readonly EntityAction EntityAction = entityAction;
+    }
 
     public Entity RootEntity { get; }
 
     private readonly Dictionary<ComponentSignature, int> _archetypeIndices;
     private readonly List<Archetype> _archetypes;
 
+    private readonly List<DeferredEntityActionEntry> _deferredEntityActions;
+
     public EntityManager()
     {
         _archetypeIndices = [];
         _archetypes = [];
 
+        _deferredEntityActions = [];
+
         ComponentSignature rootEntitySignature = new();
 
         Archetype archetype = GetArchetype(rootEntitySignature);
-        RootEntity = archetype.AddNewEntity();
+        RootEntity = archetype.AddNewEntity(new Entity());
     }
 
     private Archetype GetArchetype(in ComponentSignature archetypeSignature)
@@ -114,11 +135,32 @@ public sealed class EntityManager
 
     public Entity Create(EntityAction initializeEntityAction, params ReadOnlySpan<Type> componentTypes)
     {
+        Entity entity = new();
+
         ComponentSignature signature = new(componentTypes);
 
+        _deferredEntityActions.Add(new(entity, signature, EntityActionType.Load, initializeEntityAction));
+
+        return entity;
+    }
+
+    public Entity CreateImmediate(params ReadOnlySpan<Type> componentTypes)
+    {
+        return CreateImmediate(null, componentTypes);
+    }
+
+    public Entity CreateImmediate(EntityAction initializeEntityAction, params ReadOnlySpan<Type> componentTypes)
+    {
+        ComponentSignature signature = new(componentTypes);
+
+        return CreateImmediate(new Entity(), initializeEntityAction, signature);
+    }
+
+    private Entity CreateImmediate(Entity entity, EntityAction initializeEntityAction, in ComponentSignature signature)
+    {
         Archetype archetype = GetArchetype(signature);
 
-        Entity entity = archetype.AddNewEntity();
+        archetype.AddNewEntity(entity);
 
         initializeEntityAction?.Invoke(this, entity);
 
@@ -135,6 +177,16 @@ public sealed class EntityManager
         AddComponents(RootEntity, initializeEntityAction, componentTypes);
     }
 
+    public void AddRootComponentsImmediate(params ReadOnlySpan<Type> componentTypes)
+    {
+        AddRootComponentsImmediate(null, componentTypes);
+    }
+
+    public void AddRootComponentsImmediate(EntityAction initializeEntityAction, params ReadOnlySpan<Type> componentTypes)
+    {
+        AddComponentsImmediate(RootEntity, initializeEntityAction, componentTypes);
+    }
+
     public void AddComponents(Entity entity, params ReadOnlySpan<Type> componentTypes)
     {
         AddComponents(entity, null, componentTypes);
@@ -144,6 +196,23 @@ public sealed class EntityManager
     {
         ComponentSignature addedComponentsSignature = new ComponentSignature(componentTypes);
 
+        _deferredEntityActions.Add(new(entity, addedComponentsSignature, EntityActionType.AddComponents, initializeEntityAction));
+    }
+
+    public void AddComponentsImmediate(Entity entity, params ReadOnlySpan<Type> componentTypes)
+    {
+        AddComponentsImmediate(entity, null, componentTypes);
+    }
+
+    public void AddComponentsImmediate(Entity entity, EntityAction initializeEntityAction, params ReadOnlySpan<Type> componentTypes)
+    {
+        ComponentSignature addedComponentsSignature = new ComponentSignature(componentTypes);
+
+        AddComponentsImmediate(entity, initializeEntityAction, addedComponentsSignature);
+    }
+
+    private void AddComponentsImmediate(Entity entity, EntityAction initializeEntityAction, in ComponentSignature addedComponentsSignature)
+    {
         Archetype sourceArchetype = entity.Archetype;
 
         Archetype destinationArchetype = GetArchetype(sourceArchetype.Signature | addedComponentsSignature);
@@ -198,6 +267,16 @@ public sealed class EntityManager
         RemoveComponents(RootEntity, cleanupEntityAction, componentTypes);
     }
 
+    public void RemoveRootComponentsImmediate(params ReadOnlySpan<Type> componentTypes)
+    {
+        RemoveRootComponentsImmediate(null, componentTypes);
+    }
+
+    public void RemoveRootComponentsImmediate(EntityAction cleanupEntityAction, params ReadOnlySpan<Type> componentTypes)
+    {
+        RemoveComponentsImmediate(RootEntity, cleanupEntityAction, componentTypes);
+    }
+
     public void RemoveComponents(Entity entity, params ReadOnlySpan<Type> componentTypes)
     {
         RemoveComponents(entity, null, componentTypes);
@@ -207,6 +286,23 @@ public sealed class EntityManager
     {
         ComponentSignature removedComponentsSignature = new ComponentSignature(componentTypes);
 
+        _deferredEntityActions.Add(new(entity, removedComponentsSignature, EntityActionType.RemoveComponents, cleanupEntityAction));
+    }
+
+    public void RemoveComponentsImmediate(Entity entity, params ReadOnlySpan<Type> componentTypes)
+    {
+        RemoveComponentsImmediate(entity, null, componentTypes);
+    }
+
+    public void RemoveComponentsImmediate(Entity entity, EntityAction cleanupEntityAction, params ReadOnlySpan<Type> componentTypes)
+    {
+        ComponentSignature removedComponentsSignature = new ComponentSignature(componentTypes);
+
+        RemoveComponentsImmediate(entity, cleanupEntityAction, removedComponentsSignature);
+    }
+
+    private void RemoveComponentsImmediate(Entity entity, EntityAction cleanupEntityAction, in ComponentSignature removedComponentsSignature)
+    {
         Archetype sourceArchetype = entity.Archetype;
 
         cleanupEntityAction?.Invoke(this, entity);
@@ -230,6 +326,11 @@ public sealed class EntityManager
     }
 
     public void Unload(Entity entity, EntityAction cleanupEntityAction = null)
+    {
+        _deferredEntityActions.Add(new(entity, ComponentSignature.Empty, EntityActionType.Unload, cleanupEntityAction));
+    }
+
+    public void UnloadImmediate(Entity entity, EntityAction cleanupEntityAction = null)
     {
         Archetype sourceArchetype = entity.Archetype;
 
@@ -256,5 +357,43 @@ public sealed class EntityManager
     {
         _archetypeIndices.Clear();
         _archetypes.Clear();
+
+        _deferredEntityActions.Clear();
+    }
+
+    public void QueueDeferredAction(Entity entity, EntityAction deferredEntityAction)
+    {
+        _deferredEntityActions.Add(new(entity, ComponentSignature.Empty, EntityActionType.Custom, deferredEntityAction));
+    }
+
+    internal void ProcessDeferredEntityActions()
+    {
+        Span<DeferredEntityActionEntry> deferredEntityActions = CollectionsMarshal.AsSpan(_deferredEntityActions);
+
+        for (int deferredActionIndex = 0; deferredActionIndex < deferredEntityActions.Length; deferredActionIndex++)
+        {
+            ref DeferredEntityActionEntry deferredEntityAction = ref deferredEntityActions[deferredActionIndex];
+
+            switch (deferredEntityAction.EntityActionType)
+            {
+                case EntityActionType.Load:
+                    CreateImmediate(deferredEntityAction.Entity, deferredEntityAction.EntityAction, deferredEntityAction.Signature);
+                    break;
+                case EntityActionType.AddComponents:
+                    AddComponentsImmediate(deferredEntityAction.Entity, deferredEntityAction.EntityAction, deferredEntityAction.Signature);
+                    break;
+                case EntityActionType.RemoveComponents:
+                    RemoveComponentsImmediate(deferredEntityAction.Entity, deferredEntityAction.EntityAction, deferredEntityAction.Signature);
+                    break;
+                case EntityActionType.Unload:
+                    UnloadImmediate(deferredEntityAction.Entity, deferredEntityAction.EntityAction);
+                    break;
+                case EntityActionType.Custom:
+                    deferredEntityAction.EntityAction?.Invoke(this, deferredEntityAction.Entity);
+                    break;
+            }
+        }
+
+        _deferredEntityActions.Clear();
     }
 }

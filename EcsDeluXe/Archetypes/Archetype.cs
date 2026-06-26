@@ -146,13 +146,10 @@ public sealed class Archetype
     }
 #endif
 
-    internal Entity AddNewEntity()
+    internal Entity AddNewEntity(Entity entity)
     {
-        Entity entity = new()
-        {
-            Archetype = this,
-            Index = _entities.Count
-        };
+        entity.Archetype = this;
+        entity.Index = _entities.Count;
 
         _entities.Add(entity);
 

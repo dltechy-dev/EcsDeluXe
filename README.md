@@ -5,6 +5,8 @@ An ECS engine for C# and MonoGame, designed for performance without sacrificing 
 - [Installation](#installation)
 - [Extending EcsGame](#extending-ecsgame)
 - [Creating Components](#creating-components)
+- [Deferred Entity Operations](#deferred-entity-operations)
+  - [Custom Deferred Actions](#custom-deferred-actions)
 - [Working with Entities](#working-with-entities)
   - [Creating an Entity](#creating-an-entity)
   - [Accessing Components](#accessing-components)
@@ -111,6 +113,51 @@ No registration code or runtime reflection is required.
 
 ---
 
+## Deferred Entity Operations
+
+EcsDeluXe defers structural entity changes by default.
+
+Creating entities, destroying entities, adding components, and removing components are automatically queued and processed at the beginning of the next frame.
+
+This allows you to safely modify entities without worrying about invalidating ongoing processing.
+
+The deferred methods are the recommended API for most gameplay code.
+
+| Deferred | Immediate |
+|----------|-----------|
+| `Create()` | `CreateImmediate()` |
+| `AddComponents()` | `AddComponentsImmediate()` |
+| `RemoveComponents()` | `RemoveComponentsImmediate()` |
+| `Unload()` | `UnloadImmediate()` |
+
+The `*Immediate()` methods are intended for initialization or advanced scenarios where you explicitly require the structural change to happen immediately.
+
+> **Note**
+>
+> Deferred entity operations are processed automatically by the engine at the beginning of each frame.
+>
+> You do not need to process them manually.
+
+---
+
+### Custom Deferred Actions
+
+If you implement your own structural operations, you can synchronize them with the engine by queueing a custom deferred action.
+
+```csharp
+_entityManager.QueueDeferredAction(
+    entity,
+    (entityManager, entity) =>
+    {
+        // Custom structural change.
+    }
+);
+```
+
+This is useful when building higher-level APIs that should follow the same deferred behavior as the engine's built-in operations.
+
+---
+
 ## Working with Entities
 
 Entities are lightweight identifiers that store behavior through components.
@@ -147,6 +194,12 @@ The callback executes immediately after the entity is created, making it the rec
 > **Tip**
 >
 > If the callback doesn't capture local variables, consider declaring the lambda as `static` to avoid creating a closure.
+
+> **Note**
+>
+> Deferred entities are not available until deferred operations have been processed.
+>
+> Use `CreateImmediate()` only when the entity must exist immediately.
 
 ---
 
@@ -271,6 +324,7 @@ The root helper methods behave exactly like their entity-based counterparts, exc
 | `HasComponent<T>(entity)` | `HasRootComponent<T>()` |
 | `GetComponent<T>(entity)` | `GetRootComponent<T>()` |
 | `RemoveComponents(entity, ...)` | `RemoveRootComponents(...)` |
+| `*ComponentsImmediate(entity, ...)` | `*RootComponentsImmediate(...)` |
 
 ---
 
