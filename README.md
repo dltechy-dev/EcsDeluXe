@@ -5,6 +5,14 @@ An ECS engine for C# and MonoGame, designed for performance without sacrificing 
 - [Installation](#installation)
 - [Extending EcsGame](#extending-ecsgame)
 - [Creating Components](#creating-components)
+- [Working with Entities](#working-with-entities)
+  - [Creating an Entity](#creating-an-entity)
+  - [Accessing Components](#accessing-components)
+  - [Checking for Components](#checking-for-components)
+  - [Adding Components](#adding-components)
+  - [Removing Components](#removing-components)
+  - [Destroying an Entity](#destroying-an-entity)
+- [Root Components](#root-components)
 - [Component Capacity](#component-capacity)
 - [License](#license)
 
@@ -74,6 +82,12 @@ protected override void Update(GameTime gameTime)
 }
 ```
 
+`EcsGame` also provides a protected `_entityManager` field for creating and managing entities.
+
+It is initialized automatically during `Initialize()`, so it is safe to use in `LoadContent()`, `Update()`, `Draw()`, and any methods called after initialization.
+
+You should use this instance instead of creating your own `EntityManager`.
+
 ---
 
 ## Creating Components
@@ -94,6 +108,169 @@ Behavior belongs in systems.
 Components are automatically discovered and registered during compilation, including those from referenced EcsDeluXe projects.
 
 No registration code or runtime reflection is required.
+
+---
+
+## Working with Entities
+
+Entities are lightweight identifiers that store behavior through components.
+
+---
+
+### Creating an Entity
+
+Create an entity by specifying the component types it should contain.
+
+```csharp
+Entity entity = _entityManager.Create(
+    typeof(Transform),
+    typeof(Player)
+);
+```
+
+An optional initialization callback can be provided.
+
+```csharp
+Entity entity = _entityManager.Create(
+    (entityManager, entity) =>
+    {
+        ref var transform = ref entityManager.GetComponent<Transform>(entity);
+
+        transform.Position = new Vector2(100, 100);
+    },
+    typeof(Transform)
+);
+```
+
+The callback executes immediately after the entity is created, making it the recommended place to initialize newly created components.
+
+> **Tip**
+>
+> If the callback doesn't capture local variables, consider declaring the lambda as `static` to avoid creating a closure.
+
+---
+
+### Accessing Components
+
+Retrieve components by reference to modify them directly.
+
+```csharp
+ref var transform = ref _entityManager.GetComponent<Transform>(entity);
+
+transform.Position += new Vector2(10, 0);
+```
+
+---
+
+### Checking for Components
+
+```csharp
+if (_entityManager.HasComponent<Transform>(entity))
+{
+    // ...
+}
+```
+
+---
+
+### Adding Components
+
+Add one or more components to an existing entity.
+
+```csharp
+_entityManager.AddComponents(
+    entity,
+    typeof(Health)
+);
+```
+
+Like entity creation, an optional initialization callback may be supplied to initialize the newly added components.
+
+```csharp
+_entityManager.AddComponents(
+    entity,
+    (entityManager, entity) =>
+    {
+        ref var health = ref scene.EntityManager.GetComponent<Health>(entity);
+
+        health.Value = 100;
+    },
+    typeof(Health)
+);
+```
+
+---
+
+### Removing Components
+
+Remove one or more components from an entity.
+
+```csharp
+_entityManager.RemoveComponents(
+    entity,
+    typeof(Health)
+);
+```
+
+An optional cleanup callback can be executed before the components are removed.
+
+```csharp
+_entityManager.RemoveComponents(
+    entity,
+    (entityManager, entity) =>
+    {
+        // Cleanup before removal.
+    },
+    typeof(Health)
+);
+```
+
+---
+
+### Destroying an Entity
+
+Unload an entity when it is no longer needed.
+
+```csharp
+_entityManager.Unload(entity);
+```
+
+An optional cleanup callback can be executed before the entity is destroyed.
+
+```csharp
+_entityManager.Unload(
+    entity,
+    (entityManager, entity) =>
+    {
+        // Cleanup before destruction.
+    }
+);
+```
+
+---
+
+## Root Components
+
+Every `EntityManager` contains a built-in **root entity** that exists for the lifetime of the manager.
+
+Root components are useful for storing global or singleton-style data that doesn't naturally belong to a regular entity.
+
+Common examples include:
+
+- Game settings
+- Save data
+- Input state
+- Camera state
+- Debug state
+
+The root helper methods behave exactly like their entity-based counterparts, except the `Entity` parameter is omitted because they always operate on the manager's root entity.
+
+| Entity Method | Root Helper |
+|---------------|-------------|
+| `AddComponents(entity, ...)` | `AddRootComponents(...)` |
+| `HasComponent<T>(entity)` | `HasRootComponent<T>()` |
+| `GetComponent<T>(entity)` | `GetRootComponent<T>()` |
+| `RemoveComponents(entity, ...)` | `RemoveRootComponents(...)` |
 
 ---
 

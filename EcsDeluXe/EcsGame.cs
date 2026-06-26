@@ -1,4 +1,5 @@
-﻿using Microsoft.Xna.Framework;
+﻿using EcsDeluXe.Entities;
+using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 
@@ -8,6 +9,8 @@ public abstract class EcsGame : Game
 {
     protected GraphicsDeviceManager _graphics;
     protected SpriteBatch _spriteBatch;
+
+    protected EntityManager _entityManager;
 
     public EcsGame()
     {
@@ -22,7 +25,7 @@ public abstract class EcsGame : Game
 
     protected override void Initialize()
     {
-        // TODO: Add your initialization logic here
+        _entityManager = new();
 
         base.Initialize();
     }
@@ -32,6 +35,11 @@ public abstract class EcsGame : Game
         _spriteBatch = new SpriteBatch(GraphicsDevice);
 
         // TODO: use this.Content to load your game content here
+    }
+
+    protected override void UnloadContent()
+    {
+        _entityManager.UnloadAll();
     }
 
     protected override void Update(GameTime gameTime)
