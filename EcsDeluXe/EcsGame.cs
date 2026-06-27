@@ -1,4 +1,5 @@
-﻿using EcsDeluXe.Scenes;
+﻿using EcsDeluXe.Events;
+using EcsDeluXe.Scenes;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using System;
@@ -145,6 +146,8 @@ public abstract class EcsGame : Game
         _scenes.Add(sceneData);
 
         MoveScene(in deferredSceneAction);
+
+        EcsScene.Global.EventManager.TriggerEvent(null, new SceneLoadEvent(sceneData.Scene));
     }
 
     public void MoveSceneToEnd<T>()
@@ -273,6 +276,8 @@ public abstract class EcsGame : Game
             return;
         }
 
+        EcsScene.Global.EventManager.TriggerEvent(null, new SceneUnloadEvent(_scenes[sceneIndex].Scene));
+
         _sceneIndices[_scenes[^1].Name] = sceneIndex;
 
         _scenes[sceneIndex].Scene.UnloadScene();
@@ -291,6 +296,8 @@ public abstract class EcsGame : Game
 
         for (int sceneIndex = 0; sceneIndex < scenes.Length; sceneIndex++)
         {
+            EcsScene.Global.EventManager.TriggerEvent(null, new SceneUnloadEvent(scenes[sceneIndex].Scene));
+
             scenes[sceneIndex].Scene.UnloadScene();
         }
 

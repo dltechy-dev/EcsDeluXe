@@ -24,6 +24,13 @@ An ECS engine for C# and MonoGame, designed for performance without sacrificing 
   - [Organizing System Data](#organizing-system-data)
   - [Caching Spans](#caching-spans)
   - [Custom Systems](#custom-systems)
+- [Events](#events)
+  - [Creating Events](#creating-events)
+  - [Listening for Events](#listening-for-events)
+  - [Triggering Events](#triggering-events)
+  - [Global Events](#global-events)
+  - [Built-in Lifecycle Events](#built-in-lifecycle-events)
+  - [Recommendation](#recommendation)
 - [Deferred Entity Operations](#deferred-entity-operations)
   - [Custom Deferred Actions](#custom-deferred-actions)
 - [Working with Entities](#working-with-entities)
@@ -121,9 +128,9 @@ Gameplay should instead be implemented using scenes and systems.
 
 ## Scenes
 
-Scenes organize your game's entities and systems.
+Scenes organize your game's entities, systems, and event handlers.
 
-Each scene owns its own `EntityManager` and `SystemManager`, allowing different parts of your game to remain isolated from one another.
+Each scene owns its own `EntityManager`, `SystemManager`, and `EventManager`, allowing different parts of your game to remain isolated from one another.
 
 Typical uses include:
 
@@ -150,6 +157,8 @@ public sealed class GameplayScene : EcsScene
         SystemManager.AddUpdateSystem<MovementSystem>();
         SystemManager.AddDrawSystem<RenderSystem>();
 
+        EventManager.AddEventHandler<DamageEvent>(OnDamage);
+
         EntityManager.Create(
             typeof(Player),
             typeof(Transform));
@@ -157,7 +166,7 @@ public sealed class GameplayScene : EcsScene
 }
 ```
 
-`EcsScene` automatically creates the scene's `EntityManager` and `SystemManager`.
+`EcsScene` automatically creates the scene's `EntityManager`, `SystemManager`, and `EventManager`.
 
 Use these properties instead of creating your own managers.
 
@@ -183,9 +192,9 @@ public sealed class GameplayScene : EcsScene
 >
 > `Unload()` should undo any changes the scene made outside of itself.
 >
-> This includes removing global root components, stopping background tasks, or releasing other resources that outlive the scene.
+> This includes removing global root components, unregistering global event handlers, stopping background tasks, or releasing other resources that outlive the scene.
 >
-> Resources owned entirely by the scene's `EntityManager` and `SystemManager` are cleaned up automatically by the engine.
+> Resources owned entirely by the scene's `EntityManager`, `SystemManager`, and `EventManager` are cleaned up automatically by the engine.
 
 ---
 
@@ -199,8 +208,9 @@ Every scene exposes several commonly used properties.
 | `TotalGameTime` | The current total game time. |
 | `EntityManager` | Manages the scene's entities. |
 | `SystemManager` | Manages the scene's systems. |
+| `EventManager` | Manages the scene's events. |
 
-`Game`, `EntityManager`, and `SystemManager` are automatically initialized by the engine before `Load()` is called.
+`Game`, `EntityManager`, `SystemManager`, and `EventManager` are automatically initialized by the engine before `Load()` is called.
 
 `TotalGameTime` is automatically updated when the scene is loaded and also before each update and draw pass.
 
@@ -345,7 +355,7 @@ UnloadScene<GameplayScene>();
 
 EcsDeluXe also provides a global scene through `EcsScene.Global`.
 
-The global scene exposes its own `EntityManager` and `SystemManager` for data and systems that are shared across every scene.
+The global scene exposes its own `EntityManager`, `SystemManager`, and `EventManager` for data and systems that are shared across every scene.
 
 For example:
 
@@ -701,6 +711,153 @@ Use custom systems for logic that:
 > They automatically iterate matching entities and encourage efficient data-oriented code.
 >
 > Reserve custom systems for cases where automatic entity iteration is unnecessary or a specialized execution flow is required.
+
+---
+
+## Events
+
+Events allow different parts of your game to communicate without directly depending on one another.
+
+Each scene owns its own `EventManager`.
+
+A global event manager is also available through `EcsScene.Global.EventManager` for communication that spans multiple scenes.
+
+Events are scoped to the `EventManager` that triggers them, including the one in the global scene.
+
+---
+
+### Creating Events
+
+Events are plain C# structs that implement `IEcsEvent`.
+
+```csharp
+public readonly struct DamageEvent : IEcsEvent
+{
+    public readonly int Amount;
+
+    public DamageEvent(int amount)
+    {
+        Amount = amount;
+    }
+}
+```
+
+Like components, events should only contain data.
+
+Behavior belongs in event handlers.
+
+---
+
+### Listening for Events
+
+Register an event handler with the scene's `EventManager`.
+
+```csharp
+protected override void Load()
+{
+    EventManager.AddEventHandler<DamageEvent>(OnDamage);
+}
+
+private void OnDamage(EcsScene scene, Entity senderEntity, DamageEvent eventData)
+{
+    // Respond to the event.
+}
+```
+
+Handlers may be added or removed at any time.
+
+The engine automatically synchronizes these changes while events are being dispatched.
+
+---
+
+### Triggering Events
+
+Trigger an event through the same `EventManager` that owns the handlers you want to notify.
+
+```csharp
+EventManager.TriggerEvent(
+    entity,
+    new DamageEvent(25)
+);
+```
+
+The `senderEntity` parameter identifies the entity that raised the event.
+
+Pass `null` if the event is not associated with a particular entity.
+
+```csharp
+EventManager.TriggerEvent(null, new DamageEvent(25));
+```
+
+If the event doesn't contain any data, you can omit the event instance entirely.
+
+```csharp
+EventManager.TriggerEvent<JumpEvent>(entity);
+```
+
+---
+
+### Global Events
+
+Events triggered through a scene's `EventManager` are only received by handlers registered with that same scene.
+
+For communication between scenes, use the global event manager.
+
+Like regular event managers, the global event manager's handlers only receive events triggered through it.
+
+```csharp
+protected override void Load()
+{
+    EcsScene.Global.EventManager.AddEventHandler<GameSettingsChangedEvent>(OnGameSettingsChanged);
+}
+
+protected override void Unload()
+{
+    EcsScene.Global.EventManager.RemoveEventHandler<GameSettingsChangedEvent>(OnGameSettingsChanged);
+}
+```
+
+```csharp
+EcsScene.Global.EventManager.TriggerEvent(null, new GameSettingsChangedEvent(...));
+```
+
+> **Important**
+>
+> Handlers registered with the global event manager are not automatically removed when a scene unloads.
+>
+> If a scene registers global event handlers, it is responsible for unregistering them during `Unload()`.
+
+---
+
+### Built-in Lifecycle Events
+
+The engine automatically raises several events describing scene and entity lifecycle changes.
+
+| Event | Triggered When | Scope |
+|-------|----------------|-------|
+| `SceneLoadEvent` | A scene is loaded. | `Global` |
+| `SceneUnloadEvent` | A scene is unloaded. | `Global` |
+| `EntityCreateEvent` | An entity is created. | Scene |
+| `EntityUnloadEvent` | An entity is unloaded. | Scene |
+| `ComponentsAddEvent` | Components are added to an entity. | Scene |
+| `ComponentsRemoveEvent` | Components are removed from an entity. | Scene |
+
+These events make it easy for extension libraries and gameplay systems to react to structural changes without modifying the engine.
+
+---
+
+### Recommendation
+
+Use systems for behavior that runs every frame.
+
+Use events to notify other parts of your game when something has happened, such as:
+
+- An entity being created.
+- Components being added or removed.
+- A gameplay action occurring.
+- A scene loading or unloading.
+
+Events are best suited for decoupling systems that would otherwise need direct knowledge of one another.
 
 ---
 

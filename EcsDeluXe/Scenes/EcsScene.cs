@@ -1,4 +1,5 @@
 ﻿using EcsDeluXe.Entities;
+using EcsDeluXe.Events;
 using EcsDeluXe.Systems;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -20,6 +21,7 @@ public abstract class EcsScene
 
     public EntityManager EntityManager { get; private set; }
     public SystemManager SystemManager { get; private set; }
+    public EventManager EventManager { get; private set; }
 
     static EcsScene()
     {
@@ -31,6 +33,7 @@ public abstract class EcsScene
         Global = scene;
         Global.EntityManager = new(scene);
         Global.SystemManager = new();
+        Global.EventManager = new(scene);
     }
 
     internal static void Initialize(EcsGame game)
@@ -46,6 +49,7 @@ public abstract class EcsScene
 
         EntityManager = new(this);
         SystemManager = new();
+        EventManager = new(this);
 
         Load();
     }
@@ -60,6 +64,7 @@ public abstract class EcsScene
 
         EntityManager.UnloadAll();
         SystemManager.Unload();
+        EventManager.Unload();
     }
 
     protected virtual void Unload()

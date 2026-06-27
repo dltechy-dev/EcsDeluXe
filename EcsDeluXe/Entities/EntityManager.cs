@@ -1,5 +1,6 @@
 ﻿using EcsDeluXe.Archetypes;
 using EcsDeluXe.Components;
+using EcsDeluXe.Events;
 using EcsDeluXe.Scenes;
 using System;
 using System.Collections.Generic;
@@ -169,6 +170,8 @@ public sealed class EntityManager
 
         initializeEntityAction?.Invoke(_scene, entity);
 
+        _scene.EventManager.TriggerEvent(entity, new EntityCreateEvent(signature));
+
         return entity;
     }
 
@@ -229,6 +232,8 @@ public sealed class EntityManager
         }
 
         initializeEntityAction?.Invoke(_scene, entity);
+
+        _scene.EventManager.TriggerEvent(entity, new ComponentsAddEvent(addedComponentsSignature));
     }
 
     public bool HasRootComponent<T>()
@@ -312,6 +317,8 @@ public sealed class EntityManager
 
         cleanupEntityAction?.Invoke(_scene, entity);
 
+        _scene.EventManager.TriggerEvent(entity, new ComponentsRemoveEvent(removedComponentsSignature));
+
         if (entity.Archetype == null)
         {
             return;
@@ -340,6 +347,8 @@ public sealed class EntityManager
         Archetype sourceArchetype = entity.Archetype;
 
         cleanupEntityAction?.Invoke(_scene, entity);
+
+        _scene.EventManager.TriggerEvent(entity, new EntityUnloadEvent(sourceArchetype.Signature));
 
         if (entity.Archetype == null)
         {
