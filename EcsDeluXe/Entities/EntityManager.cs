@@ -1,4 +1,5 @@
 ﻿using EcsDeluXe.Archetypes;
+using EcsDeluXe.Common;
 using EcsDeluXe.Components;
 using EcsDeluXe.Events;
 using EcsDeluXe.Scenes;
@@ -37,8 +38,11 @@ public sealed class EntityManager
     private readonly List<Archetype> _archetypes;
 
     private readonly Dictionary<ComponentSignature, List<Archetype>> _archetypeCache;
+    private readonly Dictionary<ComponentSignature, TimeSpan> _emptyArchetypeTimestamps;
 
     private readonly List<DeferredEntityActionEntry> _deferredEntityActions;
+
+    private readonly List<ComponentSignature> _deletedArchetypeSignatures;
 
     public EntityManager(EcsScene scene)
     {
@@ -48,8 +52,11 @@ public sealed class EntityManager
         _archetypes = [];
 
         _archetypeCache = [];
+        _emptyArchetypeTimestamps = [];
 
         _deferredEntityActions = [];
+
+        _deletedArchetypeSignatures = [];
 
         ComponentSignature rootEntitySignature = new();
 
@@ -73,6 +80,8 @@ public sealed class EntityManager
         else
         {
             archetype = _archetypes[archetypeIndex];
+
+            _emptyArchetypeTimestamps.Remove(archetypeSignature);
         }
 
         return archetype;
@@ -138,16 +147,7 @@ public sealed class EntityManager
 
     private void DeleteArchetype(in ComponentSignature archetypeSignature)
     {
-        int archetypeIndex = _archetypeIndices[archetypeSignature];
-        int lastArchetypeIndex = _archetypes.Count - 1;
-
-        _archetypeIndices[_archetypes[lastArchetypeIndex].Signature] = archetypeIndex;
-        _archetypeIndices.Remove(_archetypes[archetypeIndex].Signature);
-
-        _archetypes[archetypeIndex] = _archetypes[lastArchetypeIndex];
-        _archetypes.RemoveAt(lastArchetypeIndex);
-
-        _archetypeCache.Clear();
+        _emptyArchetypeTimestamps[archetypeSignature] = _scene.TotalGameTime;
     }
 
     public Entity Create(params ReadOnlySpan<Type> componentTypes)
@@ -389,8 +389,11 @@ public sealed class EntityManager
         _archetypes.Clear();
 
         _archetypeCache.Clear();
+        _emptyArchetypeTimestamps.Clear();
 
         _deferredEntityActions.Clear();
+
+        _deletedArchetypeSignatures.Clear();
     }
 
     public void QueueDeferredAction(Entity entity, EntityAction deferredEntityAction)
@@ -427,5 +430,37 @@ public sealed class EntityManager
         }
 
         _deferredEntityActions.Clear();
+    }
+
+    internal void MonitorEmptyArchetypes()
+    {
+        _deletedArchetypeSignatures.Clear();
+
+        foreach (KeyValuePair<ComponentSignature, TimeSpan> emptyArchetypeTimestamp in _emptyArchetypeTimestamps)
+        {
+            TimeSpan archetypeEmptyDuration = _scene.TotalGameTime - emptyArchetypeTimestamp.Value;
+            if (archetypeEmptyDuration >= EcsConstants.MaxEmptyTime)
+            {
+                int archetypeIndex = _archetypeIndices[emptyArchetypeTimestamp.Key];
+
+                _archetypeIndices[_archetypes[^1].Signature] = archetypeIndex;
+                _archetypeIndices.Remove(_archetypes[archetypeIndex].Signature);
+
+                _archetypes[archetypeIndex] = _archetypes[^1];
+                _archetypes.RemoveAt(_archetypes.Count - 1);
+
+                _deletedArchetypeSignatures.Add(emptyArchetypeTimestamp.Key);
+            }
+        }
+
+        if (_deletedArchetypeSignatures.Count > 0)
+        {
+            _archetypeCache.Clear();
+        }
+
+        for (int signatureIndex = 0; signatureIndex < _deletedArchetypeSignatures.Count; signatureIndex++)
+        {
+            _emptyArchetypeTimestamps.Remove(_deletedArchetypeSignatures[signatureIndex]);
+        }
     }
 }

@@ -82,6 +82,8 @@ public abstract class EcsScene
         TotalGameTime = gameTime.TotalGameTime;
 
         SystemManager.Update(this, gameTime);
+
+        EntityManager.MonitorEmptyArchetypes();
     }
 
     internal void Draw(SpriteBatch spriteBatch, GameTime gameTime)
