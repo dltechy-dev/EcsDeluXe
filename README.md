@@ -53,6 +53,7 @@ EcsDeluXe is split into multiple optional packages that build on top of the core
 | Library | Description |
 |---------|-------------|
 | [EcsDeluXe.Graphics2D](./EcsDeluXe.Graphics2D/README.md) | Basic 2D rendering components, systems, and utilities. |
+| [EcsDeluXe.Input](./EcsDeluXe.Input/README.md) | Player input components, systems, and utilities. |
 
 All extension libraries are completely optional.
 
