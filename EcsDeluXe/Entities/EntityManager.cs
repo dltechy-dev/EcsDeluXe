@@ -36,6 +36,8 @@ public sealed class EntityManager
     private readonly Dictionary<ComponentSignature, int> _archetypeIndices;
     private readonly List<Archetype> _archetypes;
 
+    private readonly Dictionary<ComponentSignature, List<Archetype>> _archetypeCache;
+
     private readonly List<DeferredEntityActionEntry> _deferredEntityActions;
 
     public EntityManager(EcsScene scene)
@@ -44,6 +46,8 @@ public sealed class EntityManager
 
         _archetypeIndices = [];
         _archetypes = [];
+
+        _archetypeCache = [];
 
         _deferredEntityActions = [];
 
@@ -63,6 +67,8 @@ public sealed class EntityManager
 
             archetype = new(archetypeSignature);
             _archetypes.Add(archetype);
+
+            _archetypeCache.Clear();
         }
         else
         {
@@ -81,6 +87,12 @@ public sealed class EntityManager
 
     public List<Archetype> GetArchetypes(in ComponentSignature requestedSignatureMask)
     {
+        ref List<Archetype> cachedArchetypes = ref CollectionsMarshal.GetValueRefOrAddDefault(_archetypeCache, requestedSignatureMask, out bool cachedExists);
+        if (cachedExists)
+        {
+            return cachedArchetypes;
+        }
+
         List<Archetype> archetypes = [];
         for (int archetypeIndex = 0; archetypeIndex < _archetypes.Count; archetypeIndex++)
         {
@@ -90,6 +102,8 @@ public sealed class EntityManager
                 archetypes.Add(archetype);
             }
         }
+
+        cachedArchetypes = archetypes;
 
         return archetypes;
     }
@@ -132,6 +146,8 @@ public sealed class EntityManager
 
         _archetypes[archetypeIndex] = _archetypes[lastArchetypeIndex];
         _archetypes.RemoveAt(lastArchetypeIndex);
+
+        _archetypeCache.Clear();
     }
 
     public Entity Create(params ReadOnlySpan<Type> componentTypes)
@@ -371,6 +387,8 @@ public sealed class EntityManager
     {
         _archetypeIndices.Clear();
         _archetypes.Clear();
+
+        _archetypeCache.Clear();
 
         _deferredEntityActions.Clear();
     }
