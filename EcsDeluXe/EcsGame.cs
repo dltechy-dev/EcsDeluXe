@@ -75,8 +75,6 @@ public abstract class EcsGame : Game
 
     protected sealed override void Draw(GameTime gameTime)
     {
-        GraphicsDevice.Clear(Color.CornflowerBlue);
-
         _systemManager.Draw(this, _entityManager, _systemManager, _spriteBatch, gameTime);
 
         base.Draw(gameTime);

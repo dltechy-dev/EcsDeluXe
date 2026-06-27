@@ -1,0 +1,180 @@
+# EcsDeluXe.Graphics2D
+
+Basic 2D rendering components, systems, and utilities for EcsDeluXe.
+
+- [Quick Start](#quick-start)
+- [Components](#components)
+  - [Drawable2DComponent](#drawable2dcomponent)
+  - [Transform2DComponent](#transform2dcomponent)
+- [Systems](#systems)
+  - [ScreenClearSystem](#screenclearsystem)
+  - [Render2DSystem](#render2dsystem)
+- [Creating a Renderable Entity](#creating-a-renderable-entity)
+- [ShapeTexture2DFactory](#shapetexture2dfactory)
+
+---
+
+## Quick Start
+
+Register the provided draw systems during `Load()`.
+
+```csharp
+protected override void Load()
+{
+    // Optional: Clears the screen before rendering.
+    ScreenClearSystem screenClearSystem = new(Color.CornflowerBlue);
+
+    _systemManager.AddDrawSystem(screenClearSystem);
+
+    // Optional: Automatically renders all 2D entities.
+    _systemManager.AddDrawSystem<Render2DSystem>();
+}
+```
+
+`ScreenClearSystem` and `Render2DSystem` are independent.
+
+You may use either one, both, or replace them entirely with your own custom draw systems.
+
+---
+
+## Components
+
+### Drawable2DComponent
+
+Stores an entity's rendering information.
+
+| Field | Description |
+|------|-------------|
+| `Texture2D` | Texture to render. |
+| `Color` | Tint color. |
+| `LayerDepth` | SpriteBatch layer depth. |
+
+```csharp
+public struct Drawable2DComponent : IEcsComponent
+{
+    public Texture2D Texture2D;
+    public Color Color;
+    public float LayerDepth;
+}
+```
+
+---
+
+### Transform2DComponent
+
+Stores an entity's transform.
+
+| Field | Description |
+|------|-------------|
+| `Position` | World position. |
+| `Origin` | Origin used for rotation and scaling. |
+| `Scale` | Scale multiplier. |
+| `Rotation` | Rotation in radians. |
+
+```csharp
+public struct Transform2DComponent : IEcsComponent
+{
+    public Vector2 Position;
+    public Vector2 Origin;
+    public Vector2 Scale;
+    public float Rotation;
+}
+```
+
+Entities containing both `Drawable2DComponent` and `Transform2DComponent` are rendered automatically by `Render2DSystem`.
+
+---
+
+## Systems
+
+### ScreenClearSystem
+
+Clears the back buffer before rendering.
+
+Unlike MonoGame's default template, EcsDeluXe does **not** automatically clear the screen every frame. This gives you complete control over your rendering pipeline.
+
+If your game should clear the screen before drawing, register `ScreenClearSystem` as the **first** draw system.
+
+```csharp
+ScreenClearSystem screenClearSystem = new(Color.CornflowerBlue);
+
+_systemManager.AddDrawSystem(screenClearSystem);
+
+// Or in a single line
+_systemManager.AddDrawSystem(new ScreenClearSystem(Color.CornflowerBlue));
+```
+
+Games that fully overwrite the back buffer every frame may choose not to register this system.
+
+---
+
+### Render2DSystem
+
+Automatically renders every entity containing both:
+
+- `Drawable2DComponent`
+- `Transform2DComponent`
+
+```csharp
+_systemManager.AddDrawSystem<Render2DSystem>();
+```
+
+`Render2DSystem` performs the following steps to provide a ready-to-use rendering pipeline for most 2D games:
+
+1. Begins a `SpriteBatch`.
+2. Draws every matching entity.
+3. Ends the `SpriteBatch`.
+
+If you require a different rendering pipeline, simply omit this system and register your own draw system instead.
+
+---
+
+## Creating a Renderable Entity
+
+Create an entity containing both graphics components.
+
+```csharp
+_entityManager.Create(
+    (entityManager, entity) =>
+    {
+        ref var drawable = ref entityManager.GetComponent<Drawable2DComponent>(entity);
+
+        drawable.Texture2D = texture;
+
+        ref var transform = ref entityManager.GetComponent<Transform2DComponent>(entity);
+
+        transform.Position = new Vector2(100, 100);
+    },
+    typeof(Drawable2DComponent),
+    typeof(Transform2DComponent)
+);
+```
+
+Once deferred entity operations have been processed, `Render2DSystem` will render the entity automatically.
+
+---
+
+## ShapeTexture2DFactory
+
+`ShapeTexture2DFactory` provides helper methods for generating simple textures at runtime.
+
+Available methods include:
+
+- `CreateRectangle()`
+- `CreateRectangleWithBorder()`
+- `CreateRoundedRectangle()`
+- `CreateCircle()`
+- `CreateCircle()` (outlined)
+
+Example:
+
+```csharp
+Texture2D texture = ShapeTexture2DFactory.CreateRectangle(
+    this,
+    64,
+    64,
+    Color.Red
+);
+```
+
+These helpers are useful for prototyping, debugging, UI elements, and simple games without requiring external image assets.

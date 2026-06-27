@@ -3,6 +3,7 @@
 An ECS engine for C# and MonoGame, designed for performance without sacrificing Developer eXperience.
 
 - [Installation](#installation)
+- [Extension Libraries](#extension-libraries)
 - [Extending EcsGame](#extending-ecsgame)
 - [Creating Components](#creating-components)
 - [Systems](#systems)
@@ -42,6 +43,26 @@ Then add the EcsDeluXe source generator as an analyzer:
 Both project references are required.
 
 The source generator automatically discovers and registers every component in your project and any referenced EcsDeluXe projects at compile time, so no manual registration or runtime reflection is required.
+
+---
+
+## Extension Libraries
+
+EcsDeluXe is split into multiple optional packages that build on top of the core ECS engine.
+
+| Library | Description |
+|---------|-------------|
+| [EcsDeluXe.Graphics2D](./EcsDeluXe.Graphics2D/README.md) | Basic 2D rendering components, systems, and utilities. |
+
+All extension libraries are completely optional.
+
+To use an extension library, simply reference its project.
+
+```xml
+<ProjectReference Include="..\EcsDeluXe.Graphics2D\EcsDeluXe.Graphics2D.csproj" />
+```
+
+Each library has its own README describing its available components, systems, and utilities.
 
 ---
 
