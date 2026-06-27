@@ -1,4 +1,4 @@
-﻿using EcsDeluXe.Entities;
+﻿using EcsDeluXe.Scenes;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
@@ -6,5 +6,5 @@ namespace EcsDeluXe.Systems;
 
 public abstract class EcsDrawSystem : IEcsSystem
 {
-    internal abstract void Execute(EcsGame game, EntityManager entityManager, SystemManager systemManager, SpriteBatch spriteBatch, GameTime gameTime);
+    internal abstract void Execute(EcsScene scene, SpriteBatch spriteBatch, GameTime gameTime);
 }

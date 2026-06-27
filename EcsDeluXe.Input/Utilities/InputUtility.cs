@@ -1,8 +1,7 @@
-﻿using EcsDeluXe.Entities;
-using EcsDeluXe.Input.Components;
+﻿using EcsDeluXe.Input.Components;
 using EcsDeluXe.Input.EntityFactories;
 using EcsDeluXe.Input.Systems;
-using EcsDeluXe.Systems;
+using EcsDeluXe.Scenes;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 
@@ -19,40 +18,40 @@ public static class InputUtility
         X2,
     }
 
-    public static void Initialize(EntityManager entityManager, SystemManager systemManager, InputEntityFactory.InputTypes inputTypes, int updateOrder = 0)
+    public static void Initialize(InputEntityFactory.InputTypes inputTypes, int updateOrder = 0)
     {
-        InputEntityFactory.Create(entityManager, inputTypes);
+        InputEntityFactory.Create(inputTypes);
 
-        if (entityManager.HasRootComponent<MouseInputComponent>())
+        if (EcsScene.Global.EntityManager.HasRootComponent<MouseInputComponent>())
         {
-            systemManager.AddUpdateSystem<MouseInputSystem>(updateOrder);
+            EcsScene.Global.SystemManager.AddUpdateSystem<MouseInputSystem>(updateOrder);
         }
-        if (entityManager.HasRootComponent<KeyboardInputComponent>())
+        if (EcsScene.Global.EntityManager.HasRootComponent<KeyboardInputComponent>())
         {
-            systemManager.AddUpdateSystem<KeyboardInputSystem>(updateOrder);
+            EcsScene.Global.SystemManager.AddUpdateSystem<KeyboardInputSystem>(updateOrder);
         }
-        if (entityManager.HasRootComponent<GamePadInputComponent>())
+        if (EcsScene.Global.EntityManager.HasRootComponent<GamePadInputComponent>())
         {
-            systemManager.AddUpdateSystem<GamePadInputSystem>(updateOrder);
+            EcsScene.Global.SystemManager.AddUpdateSystem<GamePadInputSystem>(updateOrder);
         }
     }
 
-    public static void Unload(EntityManager entityManager, SystemManager systemManager)
+    public static void Unload()
     {
-        if (entityManager.HasRootComponent<MouseInputComponent>())
+        if (EcsScene.Global.EntityManager.HasRootComponent<MouseInputComponent>())
         {
-            entityManager.RemoveRootComponents(typeof(MouseInputComponent));
-            systemManager.RemoveUpdateSystem<MouseInputSystem>();
+            EcsScene.Global.EntityManager.RemoveRootComponents(typeof(MouseInputComponent));
+            EcsScene.Global.SystemManager.RemoveUpdateSystem<MouseInputSystem>();
         }
-        if (entityManager.HasRootComponent<KeyboardInputComponent>())
+        if (EcsScene.Global.EntityManager.HasRootComponent<KeyboardInputComponent>())
         {
-            entityManager.RemoveRootComponents(typeof(KeyboardInputComponent));
-            systemManager.RemoveUpdateSystem<KeyboardInputSystem>();
+            EcsScene.Global.EntityManager.RemoveRootComponents(typeof(KeyboardInputComponent));
+            EcsScene.Global.SystemManager.RemoveUpdateSystem<KeyboardInputSystem>();
         }
-        if (entityManager.HasRootComponent<GamePadInputComponent>())
+        if (EcsScene.Global.EntityManager.HasRootComponent<GamePadInputComponent>())
         {
-            entityManager.RemoveRootComponents(typeof(GamePadInputComponent));
-            systemManager.RemoveUpdateSystem<GamePadInputSystem>();
+            EcsScene.Global.EntityManager.RemoveRootComponents(typeof(GamePadInputComponent));
+            EcsScene.Global.SystemManager.RemoveUpdateSystem<GamePadInputSystem>();
         }
     }
 

@@ -16,7 +16,7 @@ Basic 2D rendering components, systems, and utilities for EcsDeluXe.
 
 ## Quick Start
 
-Register the provided draw systems during `Load()`.
+Register the provided draw systems in your scene's Load() method.
 
 ```csharp
 protected override void Load()
@@ -24,10 +24,10 @@ protected override void Load()
     // Optional: Clears the screen before rendering.
     ScreenClearSystem screenClearSystem = new(Color.CornflowerBlue);
 
-    _systemManager.AddDrawSystem(screenClearSystem);
+    SystemManager.AddDrawSystem(screenClearSystem);
 
     // Optional: Automatically renders all 2D entities.
-    _systemManager.AddDrawSystem<Render2DSystem>();
+    SystemManager.AddDrawSystem<Render2DSystem>();
 }
 ```
 
@@ -98,10 +98,10 @@ If your game should clear the screen before drawing, register `ScreenClearSystem
 ```csharp
 ScreenClearSystem screenClearSystem = new(Color.CornflowerBlue);
 
-_systemManager.AddDrawSystem(screenClearSystem);
+SystemManager.AddDrawSystem(screenClearSystem);
 
 // Or in a single line
-_systemManager.AddDrawSystem(new ScreenClearSystem(Color.CornflowerBlue));
+SystemManager.AddDrawSystem(new ScreenClearSystem(Color.CornflowerBlue));
 ```
 
 Games that fully overwrite the back buffer every frame may choose not to register this system.
@@ -116,7 +116,7 @@ Automatically renders every entity containing both:
 - `Transform2DComponent`
 
 ```csharp
-_systemManager.AddDrawSystem<Render2DSystem>();
+SystemManager.AddDrawSystem<Render2DSystem>();
 ```
 
 `Render2DSystem` performs the following steps to provide a ready-to-use rendering pipeline for most 2D games:
@@ -134,14 +134,14 @@ If you require a different rendering pipeline, simply omit this system and regis
 Create an entity containing both graphics components.
 
 ```csharp
-_entityManager.Create(
-    (entityManager, entity) =>
+EntityManager.Create(
+    (scene, entity) =>
     {
-        ref var drawable = ref entityManager.GetComponent<Drawable2DComponent>(entity);
+        ref var drawable = ref scene.EntityManager.GetComponent<Drawable2DComponent>(entity);
 
         drawable.Texture2D = texture;
 
-        ref var transform = ref entityManager.GetComponent<Transform2DComponent>(entity);
+        ref var transform = ref scene.EntityManager.GetComponent<Transform2DComponent>(entity);
 
         transform.Position = new Vector2(100, 100);
     },

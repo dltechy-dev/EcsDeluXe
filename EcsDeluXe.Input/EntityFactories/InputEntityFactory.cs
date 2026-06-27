@@ -1,5 +1,6 @@
 ﻿using EcsDeluXe.Entities;
 using EcsDeluXe.Input.Components;
+using EcsDeluXe.Scenes;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using System;
@@ -16,14 +17,14 @@ public static class InputEntityFactory
         GamePad = 0x04,
     }
 
-    public static Entity Create(EntityManager entityManager, InputTypes inputTypes)
+    public static Entity Create(InputTypes inputTypes)
     {
         if ((inputTypes & InputTypes.Mouse) != 0)
         {
-            entityManager.AddRootComponentsImmediate(
-                static (entityManager, entity) =>
+            EcsScene.Global.EntityManager.AddRootComponentsImmediate(
+                static (scene, entity) =>
                 {
-                    ref var mouseInput = ref entityManager.GetComponent<MouseInputComponent>(entity);
+                    ref var mouseInput = ref scene.EntityManager.GetComponent<MouseInputComponent>(entity);
 
                     mouseInput.MouseState = Mouse.GetState();
 
@@ -33,10 +34,10 @@ public static class InputEntityFactory
         }
         if ((inputTypes & InputTypes.Keyboard) != 0)
         {
-            entityManager.AddRootComponentsImmediate(
-                static (entityManager, entity) =>
+            EcsScene.Global.EntityManager.AddRootComponentsImmediate(
+                static (scene, entity) =>
                 {
-                    ref var keyboardInput = ref entityManager.GetComponent<KeyboardInputComponent>(entity);
+                    ref var keyboardInput = ref scene.EntityManager.GetComponent<KeyboardInputComponent>(entity);
 
                     keyboardInput.KeyboardState = Keyboard.GetState();
 
@@ -46,10 +47,10 @@ public static class InputEntityFactory
         }
         if ((inputTypes & InputTypes.GamePad) != 0)
         {
-            entityManager.AddRootComponentsImmediate(
-                static (entityManager, entity) =>
+            EcsScene.Global.EntityManager.AddRootComponentsImmediate(
+                static (scene, entity) =>
                 {
-                    ref var gamePadInput = ref entityManager.GetComponent<GamePadInputComponent>(entity);
+                    ref var gamePadInput = ref scene.EntityManager.GetComponent<GamePadInputComponent>(entity);
 
                     gamePadInput.GamePadStates =
                     [
@@ -64,6 +65,6 @@ public static class InputEntityFactory
                 typeof(GamePadInputComponent));
         }
 
-        return entityManager.RootEntity;
+        return EcsScene.Global.EntityManager.RootEntity;
     }
 }

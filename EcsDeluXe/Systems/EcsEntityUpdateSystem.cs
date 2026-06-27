@@ -1,7 +1,7 @@
 ﻿using EcsDeluXe.Archetypes;
 using EcsDeluXe.Common;
 using EcsDeluXe.Components;
-using EcsDeluXe.Entities;
+using EcsDeluXe.Scenes;
 using Microsoft.Xna.Framework;
 using System;
 using System.Collections.Generic;
@@ -14,37 +14,37 @@ public abstract class EcsEntityUpdateSystem : EcsEntityUpdateSystem<EmptyState>
     {
     }
 
-    public override sealed void Begin(EcsGame game, EntityManager entityManager, SystemManager systemManager, GameTime gameTime, ref EmptyState state)
+    public override sealed void Begin(EcsScene scene, GameTime gameTime, ref EmptyState state)
     {
-        Begin(game, entityManager, systemManager, gameTime);
+        Begin(scene, gameTime);
     }
 
-    public virtual void Begin(EcsGame game, EntityManager entityManager, SystemManager systemManager, GameTime gameTime)
-    {
-    }
-
-    public override sealed void ProcessArchetypeChange(EcsGame game, EntityManager entityManager, SystemManager systemManager, GameTime gameTime, Archetype archetype, ref EmptyState state)
-    {
-        ProcessArchetypeChange(game, entityManager, systemManager, gameTime, archetype);
-    }
-
-    public virtual void ProcessArchetypeChange(EcsGame game, EntityManager entityManager, SystemManager systemManager, GameTime gameTime, Archetype archetype)
+    public virtual void Begin(EcsScene scene, GameTime gameTime)
     {
     }
 
-    public override sealed void UpdateEntity(EcsGame game, EntityManager entityManager, SystemManager systemManager, GameTime gameTime, Archetype archetype, int archetypeEntityIndex, ref EmptyState state)
+    public override sealed void ProcessArchetypeChange(EcsScene scene, GameTime gameTime, Archetype archetype, ref EmptyState state)
     {
-        UpdateEntity(game, entityManager, systemManager, gameTime, archetype, archetypeEntityIndex);
+        ProcessArchetypeChange(scene, gameTime, archetype);
     }
 
-    public abstract void UpdateEntity(EcsGame game, EntityManager entityManager, SystemManager systemManager, GameTime gameTime, Archetype archetype, int archetypeEntityIndex);
-
-    public override sealed void End(EcsGame game, EntityManager entityManager, SystemManager systemManager, GameTime gameTime, ref EmptyState state)
+    public virtual void ProcessArchetypeChange(EcsScene scene, GameTime gameTime, Archetype archetype)
     {
-        End(game, entityManager, systemManager, gameTime);
     }
 
-    public virtual void End(EcsGame game, EntityManager entityManager, SystemManager systemManager, GameTime gameTime)
+    public override sealed void UpdateEntity(EcsScene scene, GameTime gameTime, Archetype archetype, int archetypeEntityIndex, ref EmptyState state)
+    {
+        UpdateEntity(scene, gameTime, archetype, archetypeEntityIndex);
+    }
+
+    public abstract void UpdateEntity(EcsScene scene, GameTime gameTime, Archetype archetype, int archetypeEntityIndex);
+
+    public override sealed void End(EcsScene scene, GameTime gameTime, ref EmptyState state)
+    {
+        End(scene, gameTime);
+    }
+
+    public virtual void End(EcsScene scene, GameTime gameTime)
     {
     }
 }
@@ -54,39 +54,39 @@ public abstract class EcsEntityUpdateSystem<TState>(params ReadOnlySpan<Type> co
 {
     internal readonly ComponentSignature Signature = new(componentTypes);
 
-    public virtual void Begin(EcsGame game, EntityManager entityManager, SystemManager systemManager, GameTime gameTime, ref TState state)
+    public virtual void Begin(EcsScene scene, GameTime gameTime, ref TState state)
     {
     }
 
-    public virtual void ProcessArchetypeChange(EcsGame game, EntityManager entityManager, SystemManager systemManager, GameTime gameTime, Archetype archetype, ref TState state)
+    public virtual void ProcessArchetypeChange(EcsScene scene, GameTime gameTime, Archetype archetype, ref TState state)
     {
     }
 
-    public abstract void UpdateEntity(EcsGame game, EntityManager entityManager, SystemManager systemManager, GameTime gameTime, Archetype archetype, int archetypeEntityIndex, ref TState state);
+    public abstract void UpdateEntity(EcsScene scene, GameTime gameTime, Archetype archetype, int archetypeEntityIndex, ref TState state);
 
-    public virtual void End(EcsGame game, EntityManager entityManager, SystemManager systemManager, GameTime gameTime, ref TState state)
+    public virtual void End(EcsScene scene, GameTime gameTime, ref TState state)
     {
     }
 
-    internal override void Execute(EcsGame game, EntityManager entityManager, SystemManager systemManager, GameTime gameTime)
+    internal override void Execute(EcsScene scene, GameTime gameTime)
     {
         TState state = default;
 
-        Begin(game, entityManager, systemManager, gameTime, ref state);
+        Begin(scene, gameTime, ref state);
 
-        List<Archetype> archetypes = entityManager.GetArchetypes(Signature);
+        List<Archetype> archetypes = scene.EntityManager.GetArchetypes(Signature);
         for (int archetypeIndex = 0; archetypeIndex < archetypes.Count; archetypeIndex++)
         {
             Archetype archetype = archetypes[archetypeIndex];
 
-            ProcessArchetypeChange(game, entityManager, systemManager, gameTime, archetype, ref state);
+            ProcessArchetypeChange(scene, gameTime, archetype, ref state);
 
             for (int entityIndex = 0; entityIndex < archetype.EntityCount; entityIndex++)
             {
-                UpdateEntity(game, entityManager, systemManager, gameTime, archetype, entityIndex, ref state);
+                UpdateEntity(scene, gameTime, archetype, entityIndex, ref state);
             }
         }
 
-        End(game, entityManager, systemManager, gameTime, ref state);
+        End(scene, gameTime, ref state);
     }
 }

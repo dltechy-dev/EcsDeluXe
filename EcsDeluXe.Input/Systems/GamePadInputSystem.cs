@@ -1,5 +1,5 @@
-﻿using EcsDeluXe.Entities;
-using EcsDeluXe.Input.Components;
+﻿using EcsDeluXe.Input.Components;
+using EcsDeluXe.Scenes;
 using EcsDeluXe.Systems;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
@@ -8,9 +8,9 @@ namespace EcsDeluXe.Input.Systems;
 
 public sealed class GamePadInputSystem : EcsCustomUpdateSystem
 {
-    public override void Update(EcsGame game, EntityManager entityManager, SystemManager systemManager, GameTime gameTime)
+    public override void Update(EcsScene scene, GameTime gameTime)
     {
-        ref var gamePadInput = ref entityManager.GetRootComponent<GamePadInputComponent>();
+        ref var gamePadInput = ref EcsScene.Global.EntityManager.GetRootComponent<GamePadInputComponent>();
 
         gamePadInput.PreviousGamePadStates[0] = gamePadInput.GamePadStates[0];
         gamePadInput.PreviousGamePadStates[1] = gamePadInput.GamePadStates[1];

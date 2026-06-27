@@ -4,6 +4,7 @@ Player input components, systems, and utilities for EcsDeluXe.
 
 - [Quick Start](#quick-start)
 - [Update Order](#update-order)
+- [Cleanup](#cleanup)
 - [Components](#components)
   - [MouseInputComponent](#mouseinputcomponent)
   - [KeyboardInputComponent](#keyboardinputcomponent)
@@ -18,14 +19,12 @@ Player input components, systems, and utilities for EcsDeluXe.
 
 ## Quick Start
 
-Initialize the input systems during `Load()`.
+Initialize the input systems in your scene's Load() method.
 
 ```csharp
 protected override void Load()
 {
     InputUtility.Initialize(
-        _entityManager,
-        _systemManager,
         InputEntityFactory.InputTypes.Mouse |
         InputEntityFactory.InputTypes.Keyboard);
 }
@@ -47,8 +46,6 @@ Available input devices:
 
 ```csharp
 InputUtility.Initialize(
-    _entityManager,
-    _systemManager,
     InputEntityFactory.InputTypes.Mouse |
     InputEntityFactory.InputTypes.Keyboard,
     updateOrder: 0
@@ -60,6 +57,25 @@ It is recommended to initialize the input systems before other update systems, o
 The input systems update the global input components every frame. Systems that execute before them will read the previous frame's input state.
 
 By running the input systems first, every other update system receives the latest input for the current frame.
+
+---
+
+## Cleanup
+
+In most games, the input systems remain active for the entire lifetime of the application.
+
+As a result, calling `InputUtility.Unload()` is usually unnecessary.
+
+If your game needs to temporarily disable input or remove the input systems, call `Unload()` from your scene's `Unload()` method.
+
+```csharp
+protected override void Unload()
+{
+    InputUtility.Unload();
+}
+```
+
+`Unload()` removes the global input components and unregisters the input systems that were created by `Initialize()`.
 
 ---
 
@@ -117,7 +133,7 @@ It is recommended to read input once during `Begin()` and store the results in t
 ```csharp
 public override void Begin(...)
 {
-    ref var keyboard = ref entityManager.GetRootComponent<KeyboardInputComponent>();
+    ref var keyboard = ref EcsScene.Global.EntityManager.GetRootComponent<KeyboardInputComponent>();
 
     state.MoveUp = InputUtility.IsKeyHeld(ref keyboard, Keys.W);
 }

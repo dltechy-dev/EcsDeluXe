@@ -5,6 +5,16 @@ An ECS engine for C# and MonoGame, designed for performance without sacrificing 
 - [Installation](#installation)
 - [Extension Libraries](#extension-libraries)
 - [Extending EcsGame](#extending-ecsgame)
+- [Scenes](#scenes)
+  - [Creating a Scene](#creating-a-scene)
+  - [Unloading a Scene](#unloading-a-scene)
+  - [Scene Properties](#scene-properties)
+  - [Loading Scenes](#loading-scenes)
+  - [Additive Scenes](#additive-scenes)
+  - [Persistent Scenes](#persistent-scenes)
+  - [Scene Order](#scene-order)
+  - [Managing Scenes](#managing-scenes)
+  - [Global Scene](#global-scene)
 - [Creating Components](#creating-components)
 - [Systems](#systems)
   - [Creating Entity Systems](#creating-entity-systems)
@@ -24,6 +34,7 @@ An ECS engine for C# and MonoGame, designed for performance without sacrificing 
   - [Removing Components](#removing-components)
   - [Destroying an Entity](#destroying-an-entity)
 - [Root Components](#root-components)
+- [Global Root Components](#global-root-components)
 - [Component Capacity](#component-capacity)
 - [License](#license)
 
@@ -84,7 +95,8 @@ public sealed partial class Game1 : EcsGame
 | Method | Description |
 |--------|-------------|
 | `Init()` | Perform one-time game initialization. |
-| `Load()` | Load assets and register systems. |
+| `Load()` | Load assets shared across scenes. |
+| `LoadInitialScenes()` | Load the game's starting scenes. |
 | `Unload()` | Release resources before the game closes. |
 
 Example:
@@ -94,19 +106,260 @@ protected override void Load()
 {
     // Load textures, sounds, fonts...
 }
+
+protected override void LoadInitialScenes()
+{
+    LoadScene<GameplayScene>();
+}
 ```
 
 The MonoGame game loop is managed internally by `EcsGame`, so the standard MonoGame lifecycle methods are sealed.
 
-Gameplay should instead be implemented using systems.
+Gameplay should instead be implemented using scenes and systems.
 
-`EcsGame` also provides the following shared objects:
+---
 
-- `_entityManager` – Creates and manages entities.
-- `_systemManager` – Registers and executes systems.
-- `_spriteBatch` – Shared `SpriteBatch` for rendering.
+## Scenes
 
-Use these protected instances instead of creating your own.
+Scenes organize your game's entities and systems.
+
+Each scene owns its own `EntityManager` and `SystemManager`, allowing different parts of your game to remain isolated from one another.
+
+Typical uses include:
+
+- Gameplay
+- Main menu
+- Pause menu
+- Loading screen
+- HUD
+- Debug overlays
+
+---
+
+### Creating a Scene
+
+Scenes inherit from `EcsScene`.
+
+Override `Load()` to initialize the scene.
+
+```csharp
+public sealed class GameplayScene : EcsScene
+{
+    protected override void Load()
+    {
+        SystemManager.AddUpdateSystem<MovementSystem>();
+        SystemManager.AddDrawSystem<RenderSystem>();
+
+        EntityManager.Create(
+            typeof(Player),
+            typeof(Transform));
+    }
+}
+```
+
+`EcsScene` automatically creates the scene's `EntityManager` and `SystemManager`.
+
+Use these properties instead of creating your own managers.
+
+---
+
+### Unloading a Scene
+
+Override `Unload()` to release any resources or state owned by the scene.
+
+```csharp
+public sealed class GameplayScene : EcsScene
+{
+    protected override void Unload()
+    {
+        // Cleanup scene-owned resources.
+    }
+}
+```
+
+`Unload()` is called automatically by the engine before the scene is destroyed.
+
+> **Important**
+>
+> `Unload()` should undo any changes the scene made outside of itself.
+>
+> This includes removing global root components, stopping background tasks, or releasing other resources that outlive the scene.
+>
+> Resources owned entirely by the scene's `EntityManager` and `SystemManager` are cleaned up automatically by the engine.
+
+---
+
+### Scene Properties
+
+Every scene exposes several commonly used properties.
+
+| Property | Description |
+|----------|-------------|
+| `Game` | The owning `EcsGame` instance. |
+| `TotalGameTime` | The current total game time. |
+| `EntityManager` | Manages the scene's entities. |
+| `SystemManager` | Manages the scene's systems. |
+
+`Game`, `EntityManager`, and `SystemManager` are automatically initialized by the engine before `Load()` is called.
+
+`TotalGameTime` is automatically updated when the scene is loaded and also before each update and draw pass.
+
+---
+
+### Loading Scenes
+
+Scenes are loaded from the `LoadInitialScenes()` method of `EcsGame` or at any time to change scenes.
+
+```csharp
+protected override void LoadInitialScenes()
+{
+    LoadScene<GameplayScene>();
+}
+```
+
+You can also create scenes manually at runtime.
+
+```csharp
+LoadScene(new GameplayScene());
+```
+
+Or provide a custom name.
+
+```csharp
+LoadScene(
+    "Level1",
+    new GameplayScene()
+);
+```
+
+The default scene name is just its compiled type name: `nameof(T)`
+
+> **Note**
+>
+> The engine only allows one scene of a given name to be loaded at the same time.
+>
+> If you need multiple versions of a specific scene type to be loaded at once, give them custom names.
+
+---
+
+### Additive Scenes
+
+By default, loading a scene unloads every existing non-persistent scene.
+
+To keep existing scenes active, load the new scene additively.
+
+```csharp
+LoadScene<PauseMenuScene>(
+    isAdditive: true
+);
+```
+
+This is useful for:
+
+- Pause menus
+- HUDs
+- Loading overlays
+- Debug tools
+
+---
+
+### Persistent Scenes
+
+Persistent scenes survive non-additive scene changes.
+
+```csharp
+LoadScene<HudScene>(
+    isAdditive: true,
+    isPersistent: true
+);
+```
+
+Persistent scenes are useful for functionality that should remain active throughout the game, such as:
+
+- HUD
+- Background music
+- Analytics
+- Debug overlays
+
+---
+
+### Scene Order
+
+Scenes update and draw in their current order.
+
+A scene can be inserted before another scene when loading.
+
+By default, scenes are added at the end of existing scenes.
+
+```csharp
+LoadScene<PauseMenuScene>(
+    isAdditive: true,
+    insertBeforeSceneName: nameof(GameplayScene)
+);
+```
+
+Existing scenes can also be reordered later.
+
+```csharp
+MoveScene<PauseMenuScene, GameplayScene>();
+// or
+MoveScene(nameof(PauseMenuScene), nameof(GameplayScene);
+
+MoveSceneToEnd<PauseMenuScene>();
+// or
+MoveScene(nameof(PauseMenuScene), null);
+```
+
+This allows overlays, UI, and gameplay scenes to execute in the desired order.
+
+---
+
+### Managing Scenes
+
+Useful helper methods are available for querying and retrieving scenes.
+
+```csharp
+if (HasScene<GameplayScene>())
+{
+    var gameplay = GetScene<GameplayScene>();
+
+    var menu2 = (PauseMenuScene)GetScene("Menu2")
+}
+```
+
+Scenes can also be unloaded.
+
+```csharp
+UnloadScene<GameplayScene>();
+```
+
+> **Note**
+>
+> Scene loading, unloading, and reordering are automatically synchronized by the engine.
+>
+> These operations can safely be requested while scenes are executing and are applied at the beginning of the next frame.
+
+---
+
+### Global Scene
+
+EcsDeluXe also provides a global scene through `EcsScene.Global`.
+
+The global scene exposes its own `EntityManager` and `SystemManager` for data and systems that are shared across every scene.
+
+For example:
+
+```csharp
+EcsScene.Global.EntityManager.AddRootComponents(
+    typeof(GameSettings)
+);
+
+ref var gameSettings = ref EcsScene.Global.EntityManager.GetRootComponent<GameSettings>();
+```
+
+Most games only interact with the current scene.
+
+The global scene is primarily intended for engine-wide state that should exist independently of any particular scene.
 
 ---
 
@@ -193,7 +446,8 @@ If your system doesn't require per-frame state, inherit from the non-generic bas
 ```csharp
 public sealed class MovementSystem : EcsEntityUpdateSystem
 {
-    public MovementSystem() : base(typeof(Transform), typeof(Velocity))
+    public MovementSystem()
+        : base(typeof(Transform), typeof(Velocity))
     {
     }
 
@@ -210,14 +464,14 @@ The non-generic version also provides `Begin()`, `ProcessArchetypeChange()`, and
 
 ### Registering Systems
 
-Systems are typically registered during `Load()`.
+Systems are typically registered during a scene's `Load()` method.
 
 ```csharp
 protected override void Load()
 {
-    _systemManager.AddUpdateSystem<MovementSystem>();
+    SystemManager.AddUpdateSystem<MovementSystem>();
 
-    _systemManager.AddDrawSystem<RenderSystem>();
+    SystemManager.AddDrawSystem<RenderSystem>();
 }
 ```
 
@@ -229,14 +483,14 @@ protected override void Load()
     // If you implemented a custom constructor for your system.
     MovementSystem movementSystem = new(movementState);
 
-    _systemManager.AddUpdateSystem(movementSystem);
+    SystemManager.AddUpdateSystem(movementSystem);
 
     // If you implemented a custom Initialize(...) method for your system.
     // Note: The default Initialize() method will still be called by the engine automatically.
     RenderSystem renderSystem = new();
     renderSystem.Initialize(renderState);
 
-    _systemManager.AddDrawSystem(renderSystem);
+    SystemManager.AddDrawSystem(renderSystem);
 }
 ```
 
@@ -249,18 +503,18 @@ Systems execute in ascending order.
 Systems sharing the same execution order execute in registration order.
 
 ```csharp
-_systemManager.AddUpdateSystem<HitCheckSystem>(100);
+SystemManager.AddUpdateSystem<HitCheckSystem>(100);
 
 // Runs before HitCheckSystem.
-_systemManager.AddUpdateSystem<InputSystem>(-100);
+SystemManager.AddUpdateSystem<InputSystem>(-100);
 
 // Runs before HitCheckSystem, but after InputSystem.
 MovementSystem movementSystem = new(movementState);
 
-_systemManager.AddUpdateSystem(movementSystem, 0);
+SystemManager.AddUpdateSystem(movementSystem, 0);
 
 // Runs directly after InputSystem since it has the same execution order.
-_systemManager.AddUpdateSystem<ExitInputSystem>(-100);
+SystemManager.AddUpdateSystem<ExitInputSystem>(-100);
 ```
 
 This is useful whenever one system depends on the results of another.
@@ -279,19 +533,19 @@ For example:
 Systems can be added, removed, paused, and resumed at runtime.
 
 ```csharp
-_systemManager.RemoveUpdateSystem<MovementSystem>();
+SystemManager.RemoveUpdateSystem<MovementSystem>();
 
-_systemManager.PauseUpdateSystem<MovementSystem>();
+SystemManager.PauseUpdateSystem<MovementSystem>();
 
-_systemManager.ResumeUpdateSystem<MovementSystem>();
+SystemManager.ResumeUpdateSystem<MovementSystem>();
 ```
 
 Entire groups of systems can also be paused or resumed.
 
 ```csharp
-_systemManager.PauseAllUpdateSystems();
+SystemManager.PauseAllUpdateSystems();
 
-_systemManager.ResumeAllUpdateSystems();
+SystemManager.ResumeAllUpdateSystems();
 ```
 
 Equivalent methods are available for draw systems.
@@ -361,10 +615,9 @@ It is commonly used to cache:
 public sealed class System : EcsEntityUpdateSystem<System.State>
 {
     // Persistent state
-    // Persistent data usually belongs in components.
-    // System fields are best reserved for data that doesn't naturally
-    // belong to an entity, such as counters, random generators,
-    // or cached entity references.
+    // Persistent gameplay state generally belongs in components.
+    // System fields are best reserved for state that doesn't naturally belong
+    // to an entity, such as counters, random generators, or cached references.
     private int _frameNumber = 0;
 
     public ref struct State
@@ -406,7 +659,7 @@ As a general guideline:
 When processing a new archetype, cache entity spans and component spans once before iterating its entities.
 
 ```csharp
-public override void ProcessArchetypeChange(...)
+public override void ProcessArchetypeChange(EcsScene scene, Archetype archetype, ref State state)
 {
     state.Entities = archetype.GetEntitySpan();
 
@@ -483,9 +736,9 @@ The `*Immediate()` methods are intended for initialization or advanced scenarios
 If you implement your own structural operations, you can synchronize them with the engine by queueing a custom deferred action.
 
 ```csharp
-_entityManager.QueueDeferredAction(
+EntityManager.QueueDeferredAction(
     entity,
-    (entityManager, entity) =>
+    (scene, entity) =>
     {
         // Custom structural change.
     }
@@ -507,7 +760,7 @@ Entities are lightweight identifiers that store behavior through components.
 Create an entity by specifying the component types it should contain.
 
 ```csharp
-Entity entity = _entityManager.Create(
+Entity entity = EntityManager.Create(
     typeof(Transform),
     typeof(Player)
 );
@@ -516,10 +769,10 @@ Entity entity = _entityManager.Create(
 An optional initialization callback can be provided.
 
 ```csharp
-Entity entity = _entityManager.Create(
-    (entityManager, entity) =>
+Entity entity = EntityManager.Create(
+    (scene, entity) =>
     {
-        ref var transform = ref entityManager.GetComponent<Transform>(entity);
+        ref var transform = ref scene.EntityManager.GetComponent<Transform>(entity);
 
         transform.Position = new Vector2(100, 100);
     },
@@ -546,7 +799,7 @@ The callback executes immediately after the entity is created, making it the rec
 Retrieve components by reference to modify them directly.
 
 ```csharp
-ref var transform = ref _entityManager.GetComponent<Transform>(entity);
+ref var transform = ref EntityManager.GetComponent<Transform>(entity);
 
 transform.Position += new Vector2(10, 0);
 ```
@@ -556,7 +809,7 @@ transform.Position += new Vector2(10, 0);
 ### Checking for Components
 
 ```csharp
-if (_entityManager.HasComponent<Transform>(entity))
+if (EntityManager.HasComponent<Transform>(entity))
 {
     // ...
 }
@@ -569,7 +822,7 @@ if (_entityManager.HasComponent<Transform>(entity))
 Add one or more components to an existing entity.
 
 ```csharp
-_entityManager.AddComponents(
+EntityManager.AddComponents(
     entity,
     typeof(Health)
 );
@@ -578,9 +831,9 @@ _entityManager.AddComponents(
 Like entity creation, an optional initialization callback may be supplied to initialize the newly added components.
 
 ```csharp
-_entityManager.AddComponents(
+EntityManager.AddComponents(
     entity,
-    (entityManager, entity) =>
+    (scene, entity) =>
     {
         ref var health = ref scene.EntityManager.GetComponent<Health>(entity);
 
@@ -597,7 +850,7 @@ _entityManager.AddComponents(
 Remove one or more components from an entity.
 
 ```csharp
-_entityManager.RemoveComponents(
+EntityManager.RemoveComponents(
     entity,
     typeof(Health)
 );
@@ -606,9 +859,9 @@ _entityManager.RemoveComponents(
 An optional cleanup callback can be executed before the components are removed.
 
 ```csharp
-_entityManager.RemoveComponents(
+EntityManager.RemoveComponents(
     entity,
-    (entityManager, entity) =>
+    (scene, entity) =>
     {
         // Cleanup before removal.
     },
@@ -623,15 +876,15 @@ _entityManager.RemoveComponents(
 Unload an entity when it is no longer needed.
 
 ```csharp
-_entityManager.Unload(entity);
+EntityManager.Unload(entity);
 ```
 
 An optional cleanup callback can be executed before the entity is destroyed.
 
 ```csharp
-_entityManager.Unload(
+EntityManager.Unload(
     entity,
-    (entityManager, entity) =>
+    (scene, entity) =>
     {
         // Cleanup before destruction.
     }
@@ -644,14 +897,12 @@ _entityManager.Unload(
 
 Every `EntityManager` contains a built-in **root entity** that exists for the lifetime of the manager.
 
-Root components are useful for storing global or singleton-style data that doesn't naturally belong to a regular entity.
+Root components are useful for storing singleton-style data that doesn't naturally belong to a regular entity.
 
 Common examples include:
 
-- Game settings
-- Save data
-- Input state
 - Camera state
+- Scene settings
 - Debug state
 
 The root helper methods behave exactly like their entity-based counterparts, except the `Entity` parameter is omitted because they always operate on the manager's root entity.
@@ -663,6 +914,32 @@ The root helper methods behave exactly like their entity-based counterparts, exc
 | `GetComponent<T>(entity)` | `GetRootComponent<T>()` |
 | `RemoveComponents(entity, ...)` | `RemoveRootComponents(...)` |
 | `*ComponentsImmediate(entity, ...)` | `*RootComponentsImmediate(...)` |
+
+---
+
+## Global Root Components
+
+The global scene also has its own root entity.
+
+Components added to the global scene's root entity remain available regardless of which scenes are currently loaded.
+
+```csharp
+EcsScene.Global.EntityManager.AddRootComponents(
+    typeof(GameSettings)
+);
+
+ref GameSettings settings = ref EcsScene.Global.EntityManager.GetRootComponent<GameSettings>();
+```
+
+Global root components are useful for data that should be shared across the entire game.
+
+Common examples include:
+
+- Game settings
+- Save data
+- Audio settings
+- Analytics
+- Global debug settings
 
 ---
 

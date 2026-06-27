@@ -1,4 +1,4 @@
-﻿using EcsDeluXe.Entities;
+﻿using EcsDeluXe.Scenes;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using System;
@@ -297,21 +297,21 @@ public sealed class SystemManager
         _deferredSystemActions.Clear();
     }
 
-    public void Update(EcsGame game, EntityManager entityManager, SystemManager systemManager, GameTime gameTime)
+    public void Update(EcsScene scene, GameTime gameTime)
     {
         for (int systemIndex = 0; systemIndex < _updateSystems.Count; systemIndex++)
         {
             var system = (EcsUpdateSystem)_updateSystems[systemIndex].System;
-            system.Execute(game, entityManager, systemManager, gameTime);
+            system.Execute(scene, gameTime);
         }
     }
 
-    public void Draw(EcsGame game, EntityManager entityManager, SystemManager systemManager, SpriteBatch spriteBatch, GameTime gameTime)
+    public void Draw(EcsScene scene, SpriteBatch spriteBatch, GameTime gameTime)
     {
         for (int systemIndex = 0; systemIndex < _drawSystems.Count; systemIndex++)
         {
             var system = (EcsDrawSystem)_drawSystems[systemIndex].System;
-            system.Execute(game, entityManager, systemManager, spriteBatch, gameTime);
+            system.Execute(scene, spriteBatch, gameTime);
         }
     }
 }

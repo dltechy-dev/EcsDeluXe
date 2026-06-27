@@ -1,5 +1,6 @@
 ﻿using EcsDeluXe.Archetypes;
 using EcsDeluXe.Components;
+using EcsDeluXe.Scenes;
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
@@ -17,7 +18,7 @@ public sealed class EntityManager
         Custom,
     }
 
-    public delegate void EntityAction(EntityManager entityManager, Entity entity);
+    public delegate void EntityAction(EcsScene scene, Entity entity);
 
     private readonly struct DeferredEntityActionEntry(Entity entity, in ComponentSignature signature, EntityActionType entityActionType, EntityAction entityAction)
     {
@@ -29,13 +30,17 @@ public sealed class EntityManager
 
     public Entity RootEntity { get; }
 
+    private readonly EcsScene _scene;
+
     private readonly Dictionary<ComponentSignature, int> _archetypeIndices;
     private readonly List<Archetype> _archetypes;
 
     private readonly List<DeferredEntityActionEntry> _deferredEntityActions;
 
-    public EntityManager()
+    public EntityManager(EcsScene scene)
     {
+        _scene = scene;
+
         _archetypeIndices = [];
         _archetypes = [];
 
@@ -162,7 +167,7 @@ public sealed class EntityManager
 
         archetype.AddNewEntity(entity);
 
-        initializeEntityAction?.Invoke(this, entity);
+        initializeEntityAction?.Invoke(_scene, entity);
 
         return entity;
     }
@@ -223,7 +228,7 @@ public sealed class EntityManager
             DeleteArchetype(sourceArchetype.Signature);
         }
 
-        initializeEntityAction?.Invoke(this, entity);
+        initializeEntityAction?.Invoke(_scene, entity);
     }
 
     public bool HasRootComponent<T>()
@@ -305,7 +310,7 @@ public sealed class EntityManager
     {
         Archetype sourceArchetype = entity.Archetype;
 
-        cleanupEntityAction?.Invoke(this, entity);
+        cleanupEntityAction?.Invoke(_scene, entity);
 
         if (entity.Archetype == null)
         {
@@ -334,7 +339,7 @@ public sealed class EntityManager
     {
         Archetype sourceArchetype = entity.Archetype;
 
-        cleanupEntityAction?.Invoke(this, entity);
+        cleanupEntityAction?.Invoke(_scene, entity);
 
         if (entity.Archetype == null)
         {
@@ -389,7 +394,7 @@ public sealed class EntityManager
                     UnloadImmediate(deferredEntityAction.Entity, deferredEntityAction.EntityAction);
                     break;
                 case EntityActionType.Custom:
-                    deferredEntityAction.EntityAction?.Invoke(this, deferredEntityAction.Entity);
+                    deferredEntityAction.EntityAction?.Invoke(_scene, deferredEntityAction.Entity);
                     break;
             }
         }

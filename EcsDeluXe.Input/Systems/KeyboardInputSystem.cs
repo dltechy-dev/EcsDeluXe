@@ -1,5 +1,5 @@
-﻿using EcsDeluXe.Entities;
-using EcsDeluXe.Input.Components;
+﻿using EcsDeluXe.Input.Components;
+using EcsDeluXe.Scenes;
 using EcsDeluXe.Systems;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
@@ -8,9 +8,9 @@ namespace EcsDeluXe.Input.Systems;
 
 public sealed class KeyboardInputSystem : EcsCustomUpdateSystem
 {
-    public override void Update(EcsGame game, EntityManager entityManager, SystemManager systemManager, GameTime gameTime)
+    public override void Update(EcsScene scene, GameTime gameTime)
     {
-        ref var keyboardInput = ref entityManager.GetRootComponent<KeyboardInputComponent>();
+        ref var keyboardInput = ref EcsScene.Global.EntityManager.GetRootComponent<KeyboardInputComponent>();
 
         keyboardInput.PreviousKeyboardState = keyboardInput.KeyboardState;
 
