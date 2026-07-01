@@ -8,5 +8,4 @@ public struct Drawable2DComponent() : IEcsComponent
 {
     public Texture2D Texture2D;
     public Color Color = Color.White;
-    public float LayerDepth;
 }

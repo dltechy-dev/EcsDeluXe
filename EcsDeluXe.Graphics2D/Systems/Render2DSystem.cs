@@ -1,46 +1,34 @@
-﻿using EcsDeluXe.Archetypes;
+﻿using EcsDeluXe.Entities;
 using EcsDeluXe.Graphics2D.Components;
 using EcsDeluXe.Scenes;
 using EcsDeluXe.Systems;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
-using System;
+using System.Collections.Generic;
 
 namespace EcsDeluXe.Graphics2D.Systems;
 
-public sealed class Render2DSystem : EcsEntityDrawSystem<Render2DSystem.State>
+public sealed class Render2DSystem : EcsCustomDrawSystem
 {
-    public ref struct State
+    public override void Draw(EcsScene scene, SpriteBatch spriteBatch, GameTime gameTime)
     {
-        public Span<Drawable2DComponent> Drawables;
-        public Span<Transform2DComponent> Transforms;
-    }
+        spriteBatch.Begin();
 
-    public Render2DSystem() : base(typeof(Drawable2DComponent), typeof(Transform2DComponent))
-    {
-    }
+        ref var render2DLayers = ref scene.EntityManager.GetComponent<Render2DLayersComponent>(scene.EntityManager.RootEntity);
+        for (int layerIndex = 0; layerIndex < render2DLayers.EntityLayers.Values.Count; layerIndex++)
+        {
+            List<Entity> entities = render2DLayers.EntityLayers.Values[layerIndex];
+            for (int entityIndex = 0; entityIndex < entities.Count; entityIndex++)
+            {
+                Entity entity = entities[entityIndex];
 
-    public override void Begin(EcsScene scene, SpriteBatch spriteBatch, GameTime gameTime, ref State state)
-    {
-        spriteBatch.Begin(SpriteSortMode.FrontToBack);
-    }
+                ref var drawable2D = ref scene.EntityManager.GetComponent<Drawable2DComponent>(entity);
+                ref var transform2D = ref scene.EntityManager.GetComponent<Transform2DComponent>(entity);
 
-    public override void ProcessArchetypeChange(EcsScene scene, SpriteBatch spriteBatch, GameTime gameTime, Archetype archetype, ref State state)
-    {
-        state.Drawables = archetype.GetComponentSpan<Drawable2DComponent>();
-        state.Transforms = archetype.GetComponentSpan<Transform2DComponent>();
-    }
+                spriteBatch.Draw(drawable2D.Texture2D, transform2D.Position, null, drawable2D.Color, transform2D.Rotation, transform2D.Origin, transform2D.Scale, SpriteEffects.None, 0f);
+            }
+        }
 
-    public override void DrawEntity(EcsScene scene, SpriteBatch spriteBatch, GameTime gameTime, Archetype archetype, int archetypeEntityIndex, ref State state)
-    {
-        ref var drawable2D = ref state.Drawables[archetypeEntityIndex];
-        ref var transform2D = ref state.Transforms[archetypeEntityIndex];
-
-        spriteBatch.Draw(drawable2D.Texture2D, transform2D.Position, null, drawable2D.Color, transform2D.Rotation, transform2D.Origin, transform2D.Scale, SpriteEffects.None, drawable2D.LayerDepth);
-    }
-
-    public override void End(EcsScene scene, SpriteBatch spriteBatch, GameTime gameTime, ref State state)
-    {
         spriteBatch.End();
     }
 }
