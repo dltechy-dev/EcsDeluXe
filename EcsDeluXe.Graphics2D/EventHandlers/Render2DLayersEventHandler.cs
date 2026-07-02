@@ -28,7 +28,8 @@ public sealed class Render2DLayersEventHandler
 
     private static void ProcessComponentsAddEvent(EcsScene scene, Entity senderEntity, ComponentsAddEvent eventData)
     {
-        if (!eventData.AddedComponentsSignature.Contains<Drawable2DComponent>())
+        if (!eventData.AddedComponentsSignature.Contains<Drawable2DComponent>() &&
+            !eventData.AddedComponentsSignature.Contains<WorldTransform2DComponent>())
         {
             return;
         }
@@ -41,7 +42,7 @@ public sealed class Render2DLayersEventHandler
         }
 
         if (scene.EntityManager.HasComponent<Drawable2DComponent>(senderEntity) &&
-            scene.EntityManager.HasComponent<Transform2DComponent>(senderEntity))
+            scene.EntityManager.HasComponent<WorldTransform2DComponent>(senderEntity))
         {
             Render2DLayersUtility.SetLayer(senderEntity, ref render2DLayers, 0);
         }
@@ -49,7 +50,8 @@ public sealed class Render2DLayersEventHandler
 
     private static void ProcessComponentsRemoveEvent(EcsScene scene, Entity senderEntity, ComponentsRemoveEvent eventData)
     {
-        if (!eventData.RemovedComponentsSignature.Contains<Drawable2DComponent>())
+        if (!eventData.RemovedComponentsSignature.Contains<Drawable2DComponent>() &&
+            !eventData.RemovedComponentsSignature.Contains<WorldTransform2DComponent>())
         {
             return;
         }

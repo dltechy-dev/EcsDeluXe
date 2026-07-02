@@ -1,0 +1,269 @@
+﻿using EcsDeluXe.Common;
+using EcsDeluXe.Entities;
+using EcsDeluXe.Extensions;
+using EcsDeluXe.Graphics2D.Components;
+using EcsDeluXe.Graphics2D.EventHandlers;
+using EcsDeluXe.Graphics2D.Systems;
+using EcsDeluXe.Scenes;
+using Microsoft.Xna.Framework;
+using System;
+using System.Runtime.InteropServices;
+
+namespace EcsDeluXe.Graphics2D.Utilities;
+
+public static class Transform2DUtility
+{
+    public static void Initialize(EcsScene scene)
+    {
+        Render2DLayersUtility.Initialize(scene);
+
+        Hierarchy2DEventHandler.Initialize(scene);
+
+        scene.SystemManager.AddUpdateSystem<EntityListPoolMonitoringSystem>();
+    }
+
+    public static void SetParent(EcsScene scene, Entity entity, Entity parentEntity)
+    {
+        scene.EntityManager.QueueDeferredAction(entity, (scene, entity) =>
+        {
+            SetParentImmediate(scene, entity, parentEntity);
+        });
+    }
+
+    public static void SetParentImmediate(EcsScene scene, Entity entity, Entity parentEntity)
+    {
+        if (!scene.EntityManager.HasComponent<Hierarchy2DComponent>(entity))
+        {
+            scene.EntityManager.AddComponentsImmediate(entity, typeof(Hierarchy2DComponent));
+        }
+
+        ref var hierarchy2D = ref scene.EntityManager.GetComponent<Hierarchy2DComponent>(entity);
+        ref var localTransform2D = ref scene.EntityManager.GetComponent<LocalTransform2DComponent>(entity);
+
+        UnsetChildImmediate(scene, entity, hierarchy2D.Parent);
+
+        hierarchy2D.Parent = parentEntity;
+        localTransform2D.DirtyState = EcsConstants.TransformDirtyStates.All;
+
+        SetChildImmediate(scene, entity, parentEntity);
+    }
+
+    public static void UnsetParent(EcsScene scene, Entity entity)
+    {
+        scene.EntityManager.QueueDeferredAction(entity, (scene, entity) =>
+        {
+            UnsetParentImmediate(scene, entity);
+        });
+    }
+
+    public static void UnsetParentImmediate(EcsScene scene, Entity entity)
+    {
+        if (!scene.EntityManager.HasComponent<Hierarchy2DComponent>(entity))
+        {
+            return;
+        }
+
+        ref var hierarchy2D = ref scene.EntityManager.GetComponent<Hierarchy2DComponent>(entity);
+        ref var localTransform2D = ref scene.EntityManager.GetComponent<LocalTransform2DComponent>(entity);
+
+        UnsetChildImmediate(scene, entity, hierarchy2D.Parent);
+
+        hierarchy2D.Parent = null;
+        localTransform2D.DirtyState = EcsConstants.TransformDirtyStates.All;
+
+        if (hierarchy2D.ChildEntities.Count == 0)
+        {
+            scene.EntityManager.RemoveComponentsImmediate(entity, typeof(Hierarchy2DComponent));
+        }
+    }
+
+    internal static void SetChildImmediate(EcsScene scene, Entity entity, Entity parentEntity)
+    {
+        if (!scene.EntityManager.HasComponent<Hierarchy2DComponent>(parentEntity))
+        {
+            scene.EntityManager.AddComponentsImmediate(parentEntity, typeof(Hierarchy2DComponent));
+
+            ref var parentHierarchy2D = ref scene.EntityManager.GetComponent<Hierarchy2DComponent>(parentEntity);
+
+            parentHierarchy2D.ChildEntities.Add(entity);
+        }
+        else
+        {
+            ref var parentHierarchy2D = ref scene.EntityManager.GetComponent<Hierarchy2DComponent>(parentEntity);
+
+            if (!parentHierarchy2D.ChildEntities.Contains(entity))
+            {
+                parentHierarchy2D.ChildEntities.Add(entity);
+            }
+        }
+    }
+
+    internal static void UnsetChildImmediate(EcsScene scene, Entity entity, Entity parentEntity)
+    {
+        if (parentEntity == null)
+        {
+            return;
+        }
+        if (!scene.EntityManager.HasComponent<Hierarchy2DComponent>(parentEntity))
+        {
+            return;
+        }
+
+        ref var parentHierarchy2D = ref scene.EntityManager.GetComponent<Hierarchy2DComponent>(parentEntity);
+
+        int entityIndex = parentHierarchy2D.ChildEntities.IndexOf(entity);
+        if (entityIndex == -1)
+        {
+            return;
+        }
+
+        parentHierarchy2D.ChildEntities[entityIndex] = parentHierarchy2D.ChildEntities[^1];
+        parentHierarchy2D.ChildEntities.RemoveAt(parentHierarchy2D.ChildEntities.Count - 1);
+
+        if (parentHierarchy2D.Parent == null && parentHierarchy2D.ChildEntities.Count == 0)
+        {
+            scene.EntityManager.RemoveComponentsImmediate(parentEntity, typeof(Hierarchy2DComponent));
+        }
+    }
+
+    public static ref WorldTransform2DComponent ResolveWorldTransform(EcsScene scene, Entity entity)
+    {
+        UpdateWorldTransform(scene, entity);
+
+        ref var worldTransform2D = ref scene.EntityManager.GetComponent<WorldTransform2DComponent>(entity);
+        return ref worldTransform2D;
+    }
+
+    private static void UpdateWorldTransform(EcsScene scene, Entity entity)
+    {
+        ref var localTransform2D = ref scene.EntityManager.GetComponent<LocalTransform2DComponent>(entity);
+        ref var worldTransform2D = ref scene.EntityManager.GetComponent<WorldTransform2DComponent>(entity);
+
+        bool hasParent = false;
+        if (scene.EntityManager.HasComponent<Hierarchy2DComponent>(entity))
+        {
+            ref var hierarchy2D = ref scene.EntityManager.GetComponent<Hierarchy2DComponent>(entity);
+
+            if (hierarchy2D.Parent != null)
+            {
+                UpdateWorldTransform(scene, hierarchy2D.Parent);
+
+                hasParent = true;
+            }
+
+            if (localTransform2D.DirtyState != EcsConstants.TransformDirtyStates.Clean)
+            {
+                Span<Entity> childEntities = CollectionsMarshal.AsSpan(hierarchy2D.ChildEntities);
+                for (int childIndex = 0; childIndex < childEntities.Length; childIndex++)
+                {
+                    ref Entity childEntity = ref childEntities[childIndex];
+
+                    ref var childLocalTransform2D = ref scene.EntityManager.GetComponent<LocalTransform2DComponent>(childEntity);
+
+                    childLocalTransform2D.DirtyState |= localTransform2D.DirtyState;
+                }
+            }
+        }
+
+        if (hasParent)
+        {
+            if (localTransform2D.DirtyState == EcsConstants.TransformDirtyStates.Clean)
+            {
+                return;
+            }
+
+            ref var hierarchy2D = ref scene.EntityManager.GetComponent<Hierarchy2DComponent>(entity);
+            ref var parentWorldTransform2D = ref scene.EntityManager.GetComponent<WorldTransform2DComponent>(hierarchy2D.Parent);
+
+            Vector2 parentSize = GetEntitySize(scene, hierarchy2D.Parent);
+
+            worldTransform2D.Position = localTransform2D.Position + (parentSize * GetParentAnchorMultipliers(localTransform2D.ParentAnchor) - parentWorldTransform2D.Origin) * parentWorldTransform2D.Scale;
+            worldTransform2D.Position.Rotate(parentWorldTransform2D.Rotation);
+            worldTransform2D.Position += parentWorldTransform2D.Position;
+
+            if ((localTransform2D.DirtyState & EcsConstants.TransformDirtyStates.Rotation) != 0)
+            {
+                worldTransform2D.Rotation = MathHelper.WrapAngle(parentWorldTransform2D.Rotation + localTransform2D.Rotation);
+            }
+            if ((localTransform2D.DirtyState & EcsConstants.TransformDirtyStates.Scale) != 0)
+            {
+                worldTransform2D.Scale = parentWorldTransform2D.Scale * localTransform2D.Scale;
+            }
+            if ((localTransform2D.DirtyState & EcsConstants.TransformDirtyStates.Origin) != 0)
+            {
+                worldTransform2D.Origin = localTransform2D.Origin;
+            }
+        }
+        else
+        {
+            if (localTransform2D.DirtyState == EcsConstants.TransformDirtyStates.Clean)
+            {
+                return;
+            }
+
+            if ((localTransform2D.DirtyState & EcsConstants.TransformDirtyStates.Position) != 0)
+            {
+                worldTransform2D.Position = localTransform2D.Position;
+            }
+            if ((localTransform2D.DirtyState & EcsConstants.TransformDirtyStates.Rotation) != 0)
+            {
+                worldTransform2D.Rotation = localTransform2D.Rotation;
+            }
+            if ((localTransform2D.DirtyState & EcsConstants.TransformDirtyStates.Scale) != 0)
+            {
+                worldTransform2D.Scale = localTransform2D.Scale;
+            }
+            if ((localTransform2D.DirtyState & EcsConstants.TransformDirtyStates.Origin) != 0)
+            {
+                worldTransform2D.Origin = localTransform2D.Origin;
+            }
+        }
+
+        localTransform2D.DirtyState = EcsConstants.TransformDirtyStates.Clean;
+    }
+
+    private static Vector2 GetEntitySize(EcsScene scene, Entity entity)
+    {
+        Vector2 size;
+        if (scene.EntityManager.HasComponent<Drawable2DComponent>(entity))
+        {
+            ref var drawable2D = ref scene.EntityManager.GetComponent<Drawable2DComponent>(entity);
+            size = drawable2D.Texture2D.Bounds.Size.ToVector2();
+        }
+        else
+        {
+            size = Vector2.One;
+        }
+
+        return size;
+    }
+
+    private static Vector2 GetParentAnchorMultipliers(EcsConstants.Sides parentAnchor)
+    {
+        switch (parentAnchor)
+        {
+            case EcsConstants.Sides.Center:
+                return Vector2Extensions.Half;
+            case EcsConstants.Sides.Top:
+                return Vector2Extensions.HalfX;
+            case EcsConstants.Sides.Right:
+                return Vector2Extensions.UnitXHalfY;
+            case EcsConstants.Sides.Bottom:
+                return Vector2Extensions.HalfXUnitY;
+            case EcsConstants.Sides.Left:
+                return Vector2Extensions.HalfY;
+
+            case EcsConstants.Sides.TopLeft:
+                return Vector2.Zero;
+            case EcsConstants.Sides.TopRight:
+                return Vector2.UnitX;
+            case EcsConstants.Sides.BottomRight:
+                return Vector2.One;
+            case EcsConstants.Sides.BottomLeft:
+                return Vector2.UnitY;
+
+            default:
+                return Vector2.Zero;
+        }
+    }
+}

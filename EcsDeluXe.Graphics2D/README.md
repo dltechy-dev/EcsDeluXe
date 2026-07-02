@@ -5,7 +5,10 @@ Basic 2D rendering components, systems, and utilities for EcsDeluXe.
 - [Quick Start](#quick-start)
 - [Components](#components)
   - [Drawable2DComponent](#drawable2dcomponent)
-  - [Transform2DComponent](#transform2dcomponent)
+  - [LocalTransform2DComponent](#localtransform2dcomponent)
+  - [WorldTransform2DComponent](#worldtransform2dcomponent)
+  - [Hierarchy2DComponent](#hierarchy2dcomponent)
+- [Entity Hierarchy](#entity-hierarchy)
 - [Render Layers](#render-layers)
   - [Changing Layers](#changing-layers)
 - [Systems](#systems)
@@ -18,12 +21,12 @@ Basic 2D rendering components, systems, and utilities for EcsDeluXe.
 
 ## Quick Start
 
-Initialize the render layer manager and register the provided draw systems in your scene's `Load()` method.
+Initialize the transform utility and register the provided draw systems in your scene's `Load()` method.
 
 ```csharp
 protected override void Load()
 {
-    Render2DLayersUtility.Initialize(this);
+    Transform2DUtility.Initialize(this);
 
     // Optional: Clears the screen before rendering.
     ScreenClearSystem screenClearSystem = new(Color.CornflowerBlue);
@@ -62,20 +65,22 @@ public struct Drawable2DComponent : IEcsComponent
 
 ---
 
-### Transform2DComponent
+### LocalTransform2DComponent
 
-Stores an entity's transform.
+Stores an entity's local transform.
 
 | Field | Description |
 |------|-------------|
-| `Position` | World position. |
+| `ParentAnchor` | Anchor point used when attached to a parent. |
+| `Position` | Position relative to the parent. |
 | `Origin` | Origin used for rotation and scaling. |
 | `Scale` | Scale multiplier. |
 | `Rotation` | Rotation in radians. |
 
 ```csharp
-public struct Transform2DComponent : IEcsComponent
+public struct LocalTransform2DComponent : IEcsComponent
 {
+    public EcsGlobals.Sides ParentAnchor;
     public Vector2 Position;
     public Vector2 Origin;
     public Vector2 Scale;
@@ -83,7 +88,74 @@ public struct Transform2DComponent : IEcsComponent
 }
 ```
 
-Entities containing both `Drawable2DComponent` and `Transform2DComponent` are automatically tracked by the render layer manager.
+Modify this component to move, rotate, or scale an entity.
+
+---
+
+### WorldTransform2DComponent
+
+Stores an entity's computed world transform.
+
+| Field | Description |
+|------|-------------|
+| `Position` | World position. |
+| `Origin` | World origin. |
+| `Scale` | World scale. |
+| `Rotation` | World rotation. |
+
+`WorldTransform2DComponent` is maintained automatically by `Transform2DUtility`.
+
+`WorldTransform2DComponent` should not be modified directly.
+
+Use `LocalTransform2DComponent` to change an entity's transform, and `ResolveWorldTransform()` when the computed world transform is needed.
+
+```csharp
+ref var worldTransform = ref Transform2DUtility.ResolveWorldTransform(
+    this,
+    entity
+);
+```
+
+---
+
+### Hierarchy2DComponent
+
+Stores an entity's parent-child relationships.
+
+This component is managed automatically when using `Transform2DUtility`.
+
+---
+
+## Entity Hierarchy
+
+`Transform2DUtility` supports parent-child relationships between entities.
+
+Assign a parent using:
+
+```csharp
+Transform2DUtility.SetParent(
+    this,
+    childEntity,
+    parentEntity
+);
+```
+
+Remove the parent using:
+
+```csharp
+Transform2DUtility.UnsetParent(
+    this,
+    childEntity
+);
+```
+
+Child entities automatically inherit their parent's:
+
+- Position
+- Rotation
+- Scale
+
+Changes to local transforms automatically update world transforms when needed.
 
 ---
 
@@ -93,19 +165,19 @@ Entities containing both `Drawable2DComponent` and `Transform2DComponent` are au
 
 During initialization it automatically:
 
-- Tracks entities containing both `Drawable2DComponent` and `Transform2DComponent`.
+- Tracks entities containing both `Drawable2DComponent` and `WorldTransform2DComponent`.
 - Assigns new renderable entities to render layer `0`.
 
 Entities remain in their assigned layer until changed or unloaded.
 
-Initialize the render layer manager during your scene's `Load()` method.
+Initialize the automatic transform handling by calling `Transform2DUtility.Initialize(this)` inside your scene's `Load()` method.
 
 It should be initialized before any entities are created so required components can be automatically added to relevant entities.
 
 ```csharp
 protected override void Load()
 {
-    Render2DLayersUtility.Initialize(this);
+    Transform2DUtility.Initialize(this);
 
     // Create entities here.
 }
@@ -172,7 +244,7 @@ Games that fully overwrite the back buffer every frame may choose not to registe
 Automatically renders every entity containing both:
 
 - `Drawable2DComponent`
-- `Transform2DComponent`
+- `WorldTransform2DComponent`
 
 ```csharp
 SystemManager.AddDrawSystem<Render2DSystem>();
@@ -200,16 +272,18 @@ EntityManager.Create(
 
         drawable.Texture2D = texture;
 
-        ref var transform = ref scene.EntityManager.GetComponent<Transform2DComponent>(entity);
+        ref var transform = ref scene.EntityManager.GetComponent<LocalTransform2DComponent>(entity);
 
         transform.Position = new Vector2(100, 100);
     },
     typeof(Drawable2DComponent),
-    typeof(Transform2DComponent)
+    typeof(LocalTransform2DComponent)
 );
 ```
 
 Once deferred entity operations have been processed, the entity is automatically added to render layer `0` and rendered by `Render2DSystem`.
+
+`WorldTransform2DComponent` and `Hierarchy2DComponent` are automatically added to entities containing both `Drawable2DComponent` and `LocalTransform2DComponent`.
 
 ---
 
