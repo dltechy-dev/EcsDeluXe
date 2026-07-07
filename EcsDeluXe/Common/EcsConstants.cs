@@ -4,6 +4,13 @@ namespace EcsDeluXe.Common;
 
 public static class EcsConstants
 {
+    public enum HorizontalAlignment
+    {
+        Left,
+        Center,
+        Right,
+    }
+
     [Flags]
     public enum Sides
     {

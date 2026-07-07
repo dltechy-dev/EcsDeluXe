@@ -230,6 +230,11 @@ public static class Transform2DUtility
             ref var drawable2D = ref scene.EntityManager.GetComponent<Drawable2DComponent>(entity);
             size = drawable2D.Texture2D.Bounds.Size.ToVector2();
         }
+        else if (scene.EntityManager.HasComponent<DrawableText2DComponent>(entity))
+        {
+            ref var drawableText2D = ref scene.EntityManager.GetComponent<DrawableText2DComponent>(entity);
+            size = StringUtility.MeasureString(drawableText2D.Font, drawableText2D.Text);
+        }
         else
         {
             size = Vector2.One;

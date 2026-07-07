@@ -5,6 +5,7 @@ Basic 2D rendering components, systems, and utilities for EcsDeluXe.
 - [Quick Start](#quick-start)
 - [Components](#components)
   - [Drawable2DComponent](#drawable2dcomponent)
+  - [DrawableText2DComponent](#drawabletext2dcomponent)
   - [LocalTransform2DComponent](#localtransform2dcomponent)
   - [WorldTransform2DComponent](#worldtransform2dcomponent)
   - [Hierarchy2DComponent](#hierarchy2dcomponent)
@@ -14,7 +15,9 @@ Basic 2D rendering components, systems, and utilities for EcsDeluXe.
 - [Systems](#systems)
   - [ScreenClearSystem](#screenclearsystem)
   - [Render2DSystem](#render2dsystem)
-- [Creating a Renderable Entity](#creating-a-renderable-entity)
+- [Creating a Sprite Entity](#creating-a-sprite-entity)
+- [Creating a Text Entity](#creating-a-text-entity)
+- [Fonts](#fonts)
 - [ShapeTexture2DFactory](#shapetexture2dfactory)
 
 ---
@@ -48,7 +51,7 @@ You may use either one, both, or replace them entirely with your own custom draw
 
 ### Drawable2DComponent
 
-Stores an entity's rendering information.
+Stores an entity's sprite rendering information.
 
 | Field | Description |
 |------|-------------|
@@ -59,6 +62,29 @@ Stores an entity's rendering information.
 public struct Drawable2DComponent : IEcsComponent
 {
     public Texture2D Texture2D;
+    public Color Color;
+}
+```
+
+---
+
+### DrawableText2DComponent
+
+Stores an entity's text rendering information.
+
+| Field | Description |
+|------|-------------|
+| `Font` | Font used to render the text. |
+| `TextAlignment` | Horizontal alignment for multi-line text. |
+| `Text` | Text to display. |
+| `Color` | Text color. |
+
+```csharp
+public struct DrawableText2DComponent : IEcsComponent
+{
+    public SpriteFontBase Font;
+    public EcsGlobals.HorizontalAlignment TextAlignment;
+    public string Text;
     public Color Color;
 }
 ```
@@ -165,7 +191,7 @@ Changes to local transforms automatically update world transforms when needed.
 
 During initialization it automatically:
 
-- Tracks entities containing both `Drawable2DComponent` and `WorldTransform2DComponent`.
+- Tracks entities containing either `Drawable2DComponent` or `DrawableText2DComponent` together with `WorldTransform2DComponent`.
 - Assigns new renderable entities to render layer `0`.
 
 Entities remain in their assigned layer until changed or unloaded.
@@ -241,9 +267,13 @@ Games that fully overwrite the back buffer every frame may choose not to registe
 
 ### Render2DSystem
 
-Automatically renders every entity containing both:
+Automatically renders every entity containing either:
 
 - `Drawable2DComponent`
+- `DrawableText2DComponent`
+
+together with:
+
 - `WorldTransform2DComponent`
 
 ```csharp
@@ -260,9 +290,9 @@ If you require a different rendering pipeline, simply omit this system and regis
 
 ---
 
-## Creating a Renderable Entity
+## Creating a Sprite Entity
 
-Create an entity containing both graphics components.
+Create an entity containing a sprite and a local transform.
 
 ```csharp
 EntityManager.Create(
@@ -281,9 +311,42 @@ EntityManager.Create(
 );
 ```
 
-Once deferred entity operations have been processed, the entity is automatically added to render layer `0` and rendered by `Render2DSystem`.
+---
 
-`WorldTransform2DComponent` and `Hierarchy2DComponent` are automatically added to entities containing both `Drawable2DComponent` and `LocalTransform2DComponent`.
+## Creating a Text Entity
+
+Create an entity containing text and a local transform.
+
+```csharp
+EntityManager.Create(
+    (scene, entity) =>
+    {
+        ref var text = ref scene.EntityManager.GetComponent<DrawableText2DComponent>(entity);
+
+        text.Font = font;
+        text.Text = "Hello World!";
+        text.Color = Color.White;
+
+        ref var transform = ref scene.EntityManager.GetComponent<LocalTransform2DComponent>(entity);
+
+        transform.Position = new Vector2(100, 100);
+    },
+    typeof(DrawableText2DComponent),
+    typeof(LocalTransform2DComponent)
+);
+```
+
+Once deferred entity operations have been processed, sprite and text entities are automatically added to render layer `0` and rendered by `Render2DSystem`.
+
+`WorldTransform2DComponent` and `Hierarchy2DComponent` are automatically added to entities containing a drawable component and `LocalTransform2DComponent`.
+
+---
+
+## Fonts
+
+Due to rendering limitations in MonoGame's native `SpriteFont` implementation, text rendering in EcsDeluXe uses FontStashSharp.
+
+`DrawableText2DComponent` renders text using `SpriteFontBase` instances provided by FontStashSharp.
 
 ---
 

@@ -43,6 +43,7 @@ An ECS engine for C# and MonoGame, designed for performance without sacrificing 
 - [Root Components](#root-components)
 - [Global Root Components](#global-root-components)
 - [Component Capacity](#component-capacity)
+- [Acknowledgements](#acknowledgements)
 - [License](#license)
 
 ---
@@ -1131,6 +1132,17 @@ Choose a value large enough for your project.
 Overestimating the required capacity is perfectly acceptable.
 
 If the configured capacity is exceeded, EcsDeluXe throws an exception explaining how to increase the limit.
+
+---
+
+## Acknowledgements
+
+EcsDeluXe is built on top of several excellent open source projects:
+
+| Name | Description |
+|------|-------------|
+| [MonoGame](https://github.com/MonoGame/MonoGame) | Cross-platform game framework. |
+| [FontStashSharp](https://github.com/rds1983/FontStashSharp) | High-performance text rendering library for multiple C# game frameworks. |
 
 ---
 
