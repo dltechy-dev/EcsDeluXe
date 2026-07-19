@@ -7,4 +7,7 @@
       <PrivateAssets>All</PrivateAssets>
     </PackageReference>
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\EcsDeluXe.SignatureBlocks\EcsDeluXe.SignatureBlocks.csproj" />
+  </ItemGroup>
 </Project>

@@ -42,7 +42,7 @@ An ECS engine for C# and MonoGame, designed for performance without sacrificing 
   - [Destroying an Entity](#destroying-an-entity)
 - [Root Components](#root-components)
 - [Global Root Components](#global-root-components)
-- [Component Capacity](#component-capacity)
+- [Optional DLL Patcher](#optional-dll-patcher)
 - [Acknowledgements](#acknowledgements)
 - [License](#license)
 
@@ -1101,37 +1101,29 @@ Common examples include:
 
 ---
 
-## Component Capacity
+## Optional DLL Patcher
 
-By default, EcsDeluXe supports **1,024 component types**.
+By default, EcsDeluXe supports up to **1,024 component types**.
 
-If your project requires fewer or more component types, adjust the block count in [ComponentSignature.cs](./EcsDeluXe/Components/ComponentSignature.cs):
+For most projects, no additional configuration is required.
 
-```csharp
-public readonly struct ComponentSignature
-{
-    private const int _blockSize = ...;
+If your project requires significantly fewer or more component types, you can optionally reference `EcsDeluXe.DllPatcher`.
 
-    // ...
-}
+```xml
+<ItemGroup>
+  <ProjectReference Include="..\EcsDeluXe\EcsDeluXe.DllPatcher\EcsDeluXe.DllPatcher.csproj" ReferenceOutputAssembly="false" />
+</ItemGroup>
+<PropertyGroup>
+  <PatcherExe>..\EcsDeluXe\EcsDeluXe.DllPatcher\bin\$(Configuration)\net10.0\EcsDeluXe.DllPatcher.exe</PatcherExe>
+</PropertyGroup>
+<Target Name="PatchComponentSignature" AfterTargets="Build">
+  <Exec Command="&quot;$(PatcherExe)&quot; &quot;$(TargetDir)\&quot; &quot;$(MSBuildProjectName).dll&quot;" />
+</Target>
 ```
 
-Each block stores the signature for **64 component types**.
+The patcher automatically adjusts the internal component signature block size based on the number of registered components in your project.
 
-| Block Count | Maximum Component Types |
-|------------:|------------------------:|
-| 1 | 64 |
-| 2 | 128 |
-| 3 | 192 |
-| 4 | 256 |
-| 8 | 512 |
-| 16 | 1024 |
-
-Choose a value large enough for your project.
-
-Overestimating the required capacity is perfectly acceptable.
-
-If the configured capacity is exceeded, EcsDeluXe throws an exception explaining how to increase the limit.
+Using a smaller block size can reduce memory usage, while a larger block size allows additional component types beyond the default capacity.
 
 ---
 
