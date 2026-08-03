@@ -32,7 +32,7 @@ public abstract class EcsScene
 
         Global = scene;
         Global.EntityManager = new(scene);
-        Global.SystemManager = new();
+        Global.SystemManager = new(scene);
         Global.EventManager = new(scene);
     }
 
@@ -48,7 +48,7 @@ public abstract class EcsScene
         TotalGameTime = totalGameTime;
 
         EntityManager = new(this);
-        SystemManager = new();
+        SystemManager = new(this);
         EventManager = new(this);
 
         Load();

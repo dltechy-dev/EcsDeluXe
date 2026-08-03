@@ -8,7 +8,7 @@ using System.Runtime.InteropServices;
 
 namespace EcsDeluXe.Systems;
 
-public sealed class SystemManager
+public sealed class SystemManager(EcsScene scene)
 {
     private enum SystemActionType
     {
@@ -36,40 +36,38 @@ public sealed class SystemManager
         public readonly SystemActionType SystemActionType = systemActionType;
     }
 
-    private readonly Dictionary<Type, List<SystemEntry>> _systemLists;
+    private readonly Dictionary<Type, List<SystemEntry>> _systemLists = [];
 
-    private readonly List<SystemEntry> _updateSystems;
-    private readonly List<SystemEntry> _drawSystems;
+    private readonly List<SystemEntry> _updateSystems = [];
+    private readonly List<SystemEntry> _drawSystems = [];
 
-    private readonly List<SystemEntry> _pausedUpdateSystems;
-    private readonly List<SystemEntry> _pausedDrawSystems;
+    private readonly List<SystemEntry> _pausedUpdateSystems = [];
+    private readonly List<SystemEntry> _pausedDrawSystems = [];
 
-    private readonly List<DeferredSystemActionEntry> _deferredSystemActions;
-
-    public SystemManager()
-    {
-        _systemLists = [];
-
-        _updateSystems = [];
-        _drawSystems = [];
-
-        _pausedUpdateSystems = [];
-        _pausedDrawSystems = [];
-
-        _deferredSystemActions = [];
-    }
+    private readonly List<DeferredSystemActionEntry> _deferredSystemActions = [];
 
     public void Unload()
     {
         _systemLists.Clear();
 
-        _updateSystems.Clear();
-        _drawSystems.Clear();
+        UnloadSystems(_updateSystems);
+        UnloadSystems(_drawSystems);
 
-        _pausedUpdateSystems.Clear();
-        _pausedDrawSystems.Clear();
+        UnloadSystems(_pausedUpdateSystems);
+        UnloadSystems(_pausedDrawSystems);
 
         _deferredSystemActions.Clear();
+    }
+
+    private void UnloadSystems(List<SystemEntry> systems)
+    {
+        ReadOnlySpan<SystemEntry> systemSpan = CollectionsMarshal.AsSpan(systems);
+        for (int systemIndex = 0; systemIndex < systemSpan.Length; systemIndex++)
+        {
+            systems[systemIndex].System.Unload(scene);
+        }
+
+        systems.Clear();
     }
 
     public void AddUpdateSystem<T>(int updateOrder = 0)
@@ -274,10 +272,12 @@ public sealed class SystemManager
             switch (deferredSceneAction.SystemActionType)
             {
                 case SystemActionType.Add:
+                    deferredSceneAction.SourceSystem.Value.System.Load(scene);
                     AddSystem(deferredSceneAction);
                     break;
                 case SystemActionType.Remove:
-                    RemoveSystem(deferredSceneAction);
+                    SystemEntry? systemEntry = RemoveSystem(deferredSceneAction);
+                    systemEntry?.System.Unload(scene);
                     break;
                 case SystemActionType.Pause:
                     PauseSystem(deferredSceneAction);
