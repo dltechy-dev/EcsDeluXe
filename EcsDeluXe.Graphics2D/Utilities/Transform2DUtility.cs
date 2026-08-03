@@ -1,9 +1,7 @@
-﻿using EcsDeluXe.Common;
-using EcsDeluXe.Entities;
+﻿using EcsDeluXe.Entities;
 using EcsDeluXe.Extensions;
 using EcsDeluXe.Graphics2D.Components;
 using EcsDeluXe.Graphics2D.EventHandlers;
-using EcsDeluXe.Graphics2D.Systems;
 using EcsDeluXe.Scenes;
 using Microsoft.Xna.Framework;
 using System;
@@ -18,8 +16,6 @@ public static class Transform2DUtility
         Render2DLayersUtility.Initialize(scene);
 
         Hierarchy2DEventHandler.Initialize(scene);
-
-        scene.SystemManager.AddUpdateSystem<EntityListPoolMonitoringSystem>();
     }
 
     public static void SetParent(EcsScene scene, Entity entity, Entity parentEntity)
@@ -43,7 +39,7 @@ public static class Transform2DUtility
         UnsetChildImmediate(scene, entity, hierarchy2D.Parent);
 
         hierarchy2D.Parent = parentEntity;
-        localTransform2D.DirtyState = EcsConstants.TransformDirtyStates.All;
+        localTransform2D.DirtyState = LocalTransform2DComponent.TransformDirtyStates.All;
 
         SetChildImmediate(scene, entity, parentEntity);
     }
@@ -69,7 +65,7 @@ public static class Transform2DUtility
         UnsetChildImmediate(scene, entity, hierarchy2D.Parent);
 
         hierarchy2D.Parent = null;
-        localTransform2D.DirtyState = EcsConstants.TransformDirtyStates.All;
+        localTransform2D.DirtyState = LocalTransform2DComponent.TransformDirtyStates.All;
 
         if (hierarchy2D.ChildEntities.Count == 0)
         {
@@ -151,7 +147,7 @@ public static class Transform2DUtility
                 hasParent = true;
             }
 
-            if (localTransform2D.DirtyState != EcsConstants.TransformDirtyStates.Clean)
+            if (localTransform2D.DirtyState != LocalTransform2DComponent.TransformDirtyStates.Clean)
             {
                 Span<Entity> childEntities = CollectionsMarshal.AsSpan(hierarchy2D.ChildEntities);
                 for (int childIndex = 0; childIndex < childEntities.Length; childIndex++)
@@ -167,7 +163,7 @@ public static class Transform2DUtility
 
         if (hasParent)
         {
-            if (localTransform2D.DirtyState == EcsConstants.TransformDirtyStates.Clean)
+            if (localTransform2D.DirtyState == LocalTransform2DComponent.TransformDirtyStates.Clean)
             {
                 return;
             }
@@ -181,45 +177,45 @@ public static class Transform2DUtility
             worldTransform2D.Position.Rotate(parentWorldTransform2D.Rotation);
             worldTransform2D.Position += parentWorldTransform2D.Position;
 
-            if ((localTransform2D.DirtyState & EcsConstants.TransformDirtyStates.Rotation) != 0)
+            if ((localTransform2D.DirtyState & LocalTransform2DComponent.TransformDirtyStates.Rotation) != 0)
             {
                 worldTransform2D.Rotation = MathHelper.WrapAngle(parentWorldTransform2D.Rotation + localTransform2D.Rotation);
             }
-            if ((localTransform2D.DirtyState & EcsConstants.TransformDirtyStates.Scale) != 0)
+            if ((localTransform2D.DirtyState & LocalTransform2DComponent.TransformDirtyStates.Scale) != 0)
             {
                 worldTransform2D.Scale = parentWorldTransform2D.Scale * localTransform2D.Scale;
             }
-            if ((localTransform2D.DirtyState & EcsConstants.TransformDirtyStates.Origin) != 0)
+            if ((localTransform2D.DirtyState & LocalTransform2DComponent.TransformDirtyStates.Origin) != 0)
             {
                 worldTransform2D.Origin = localTransform2D.Origin;
             }
         }
         else
         {
-            if (localTransform2D.DirtyState == EcsConstants.TransformDirtyStates.Clean)
+            if (localTransform2D.DirtyState == LocalTransform2DComponent.TransformDirtyStates.Clean)
             {
                 return;
             }
 
-            if ((localTransform2D.DirtyState & EcsConstants.TransformDirtyStates.Position) != 0)
+            if ((localTransform2D.DirtyState & LocalTransform2DComponent.TransformDirtyStates.Position) != 0)
             {
                 worldTransform2D.Position = localTransform2D.Position;
             }
-            if ((localTransform2D.DirtyState & EcsConstants.TransformDirtyStates.Rotation) != 0)
+            if ((localTransform2D.DirtyState & LocalTransform2DComponent.TransformDirtyStates.Rotation) != 0)
             {
                 worldTransform2D.Rotation = localTransform2D.Rotation;
             }
-            if ((localTransform2D.DirtyState & EcsConstants.TransformDirtyStates.Scale) != 0)
+            if ((localTransform2D.DirtyState & LocalTransform2DComponent.TransformDirtyStates.Scale) != 0)
             {
                 worldTransform2D.Scale = localTransform2D.Scale;
             }
-            if ((localTransform2D.DirtyState & EcsConstants.TransformDirtyStates.Origin) != 0)
+            if ((localTransform2D.DirtyState & LocalTransform2DComponent.TransformDirtyStates.Origin) != 0)
             {
                 worldTransform2D.Origin = localTransform2D.Origin;
             }
         }
 
-        localTransform2D.DirtyState = EcsConstants.TransformDirtyStates.Clean;
+        localTransform2D.DirtyState = LocalTransform2DComponent.TransformDirtyStates.Clean;
     }
 
     private static Vector2 GetEntitySize(EcsScene scene, Entity entity)
@@ -243,28 +239,28 @@ public static class Transform2DUtility
         return size;
     }
 
-    private static Vector2 GetParentAnchorMultipliers(EcsConstants.Sides parentAnchor)
+    private static Vector2 GetParentAnchorMultipliers(LocalTransform2DComponent.AnchorPoints parentAnchor)
     {
         switch (parentAnchor)
         {
-            case EcsConstants.Sides.Center:
+            case LocalTransform2DComponent.AnchorPoints.Center:
                 return Vector2Extensions.Half;
-            case EcsConstants.Sides.Top:
+            case LocalTransform2DComponent.AnchorPoints.Top:
                 return Vector2Extensions.HalfX;
-            case EcsConstants.Sides.Right:
+            case LocalTransform2DComponent.AnchorPoints.Right:
                 return Vector2Extensions.UnitXHalfY;
-            case EcsConstants.Sides.Bottom:
+            case LocalTransform2DComponent.AnchorPoints.Bottom:
                 return Vector2Extensions.HalfXUnitY;
-            case EcsConstants.Sides.Left:
+            case LocalTransform2DComponent.AnchorPoints.Left:
                 return Vector2Extensions.HalfY;
 
-            case EcsConstants.Sides.TopLeft:
+            case LocalTransform2DComponent.AnchorPoints.TopLeft:
                 return Vector2.Zero;
-            case EcsConstants.Sides.TopRight:
+            case LocalTransform2DComponent.AnchorPoints.TopRight:
                 return Vector2.UnitX;
-            case EcsConstants.Sides.BottomRight:
+            case LocalTransform2DComponent.AnchorPoints.BottomRight:
                 return Vector2.One;
-            case EcsConstants.Sides.BottomLeft:
+            case LocalTransform2DComponent.AnchorPoints.BottomLeft:
                 return Vector2.UnitY;
 
             default:

@@ -3,9 +3,9 @@ using EcsDeluXe.Entities;
 using System;
 using System.Collections.Generic;
 
-namespace EcsDeluXe.Graphics2D.Utilities;
+namespace EcsDeluXe.Utilities;
 
-internal sealed class EntityListPool
+public sealed class EntityListPool
 {
     private static readonly Stack<List<Entity>> _entityListPool = [];
     private static readonly Queue<TimeSpan> _entityReturnTimes = [];

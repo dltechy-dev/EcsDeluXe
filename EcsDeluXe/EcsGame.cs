@@ -1,5 +1,6 @@
 ﻿using EcsDeluXe.Events;
 using EcsDeluXe.Scenes;
+using EcsDeluXe.Utilities;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using System;
@@ -339,6 +340,8 @@ public abstract class EcsGame : Game
     protected sealed override void Update(GameTime gameTime)
     {
         EcsScene.Global.TotalGameTime = gameTime.TotalGameTime;
+
+        EntityListPool.MonitorPoolLifecycle(gameTime.TotalGameTime);
 
         ProcessDeferredSceneActions();
 

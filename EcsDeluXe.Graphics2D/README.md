@@ -13,7 +13,6 @@ Basic 2D rendering components, systems, and utilities for EcsDeluXe.
 - [Render Layers](#render-layers)
   - [Changing Layers](#changing-layers)
 - [Systems](#systems)
-  - [ScreenClearSystem](#screenclearsystem)
   - [Render2DSystem](#render2dsystem)
 - [Creating a Sprite Entity](#creating-a-sprite-entity)
 - [Creating a Text Entity](#creating-a-text-entity)
@@ -24,7 +23,9 @@ Basic 2D rendering components, systems, and utilities for EcsDeluXe.
 
 ## Quick Start
 
-Initialize the transform utility and register the provided draw systems in your scene's `Load()` method.
+Initialize the transform utility and optionally register `Render2DSystem` in your scene's `Load()` method.
+
+You can replace `Render2DSystem` with your own rendering system.
 
 ```csharp
 protected override void Load()
@@ -33,7 +34,6 @@ protected override void Load()
 
     // Optional: Clears the screen before rendering.
     ScreenClearSystem screenClearSystem = new(Color.CornflowerBlue);
-
     SystemManager.AddDrawSystem(screenClearSystem);
 
     // Optional: Automatically renders all 2D entities.
@@ -41,9 +41,11 @@ protected override void Load()
 }
 ```
 
-`ScreenClearSystem` and `Render2DSystem` are independent.
-
-You may use either one, both, or replace them entirely with your own custom draw systems.
+> **Important**
+>
+> `Render2DSystem` expects `Transform2DUtility.Initialize(...)` to have been called.
+>
+> The transform utility automatically sets up and maintains layering, hierarchy, and world transform components for relevant entities.
 
 ---
 
@@ -106,7 +108,7 @@ Stores an entity's local transform.
 ```csharp
 public struct LocalTransform2DComponent : IEcsComponent
 {
-    public EcsGlobals.Sides ParentAnchor;
+    public AnchorPoints ParentAnchor;
     public Vector2 Position;
     public Vector2 Origin;
     public Vector2 Scale;
@@ -243,27 +245,6 @@ int? layer = Render2DLayersUtility.GetLayerId(
 ---
 
 ## Systems
-
-### ScreenClearSystem
-
-Clears the back buffer before rendering.
-
-Unlike MonoGame's default template, EcsDeluXe does **not** automatically clear the screen every frame. This gives you complete control over your rendering pipeline.
-
-If your game should clear the screen before drawing, register `ScreenClearSystem` as the **first** draw system.
-
-```csharp
-ScreenClearSystem screenClearSystem = new(Color.CornflowerBlue);
-
-SystemManager.AddDrawSystem(screenClearSystem);
-
-// Or in a single line
-SystemManager.AddDrawSystem(new ScreenClearSystem(Color.CornflowerBlue));
-```
-
-Games that fully overwrite the back buffer every frame may choose not to register this system.
-
----
 
 ### Render2DSystem
 

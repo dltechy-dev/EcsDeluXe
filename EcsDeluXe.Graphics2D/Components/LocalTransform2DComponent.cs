@@ -1,19 +1,58 @@
-﻿using EcsDeluXe.Common;
-using EcsDeluXe.Components;
+﻿using EcsDeluXe.Components;
 using Microsoft.Xna.Framework;
+using System;
 
 namespace EcsDeluXe.Graphics2D.Components;
 
 public struct LocalTransform2DComponent() : IEcsComponent
 {
-    private EcsConstants.Sides _parentAnchor = EcsConstants.Sides.TopLeft;
-    public EcsConstants.Sides ParentAnchor
+    [Flags]
+    public enum AnchorPoints
+    {
+        None = 0x00,
+        Center = None,
+
+        Top = 0x01,
+        Right = 0x02,
+        Bottom = 0x04,
+        Left = 0x08,
+
+        TopLeft = Top | Left,
+        TopRight = Top | Right,
+        BottomRight = Bottom | Right,
+        BottomLeft = Bottom | Left,
+        TopBottom = Top | Bottom,
+        LeftRight = Left | Right,
+
+        RightBottomLeft = Right | Bottom | Left,
+        TopBottomLeft = Top | Bottom | Left,
+        TopRightLeft = Top | Right | Left,
+        TopRightBottom = Top | Right | Bottom,
+
+        All = Top | Right | Bottom | Left,
+    }
+
+    [Flags]
+    public enum TransformDirtyStates
+    {
+        Clean = 0x00,
+
+        Position = 0x01,
+        Rotation = 0x02,
+        Scale = 0x04,
+        Origin = 0x08,
+
+        All = 0x0F,
+    }
+
+    private AnchorPoints _parentAnchor = AnchorPoints.TopLeft;
+    public AnchorPoints ParentAnchor
     {
         get => _parentAnchor;
         set
         {
             _parentAnchor = value;
-            DirtyState |= EcsConstants.TransformDirtyStates.Position;
+            DirtyState |= TransformDirtyStates.Position;
         }
     }
 
@@ -24,7 +63,7 @@ public struct LocalTransform2DComponent() : IEcsComponent
         set
         {
             _position = value;
-            DirtyState |= EcsConstants.TransformDirtyStates.Position;
+            DirtyState |= TransformDirtyStates.Position;
         }
     }
 
@@ -35,7 +74,7 @@ public struct LocalTransform2DComponent() : IEcsComponent
         set
         {
             _origin = value;
-            DirtyState |= EcsConstants.TransformDirtyStates.Origin;
+            DirtyState |= TransformDirtyStates.Origin;
         }
     }
 
@@ -46,7 +85,7 @@ public struct LocalTransform2DComponent() : IEcsComponent
         set
         {
             _scale = value;
-            DirtyState |= EcsConstants.TransformDirtyStates.Scale;
+            DirtyState |= TransformDirtyStates.Scale;
         }
     }
 
@@ -57,9 +96,9 @@ public struct LocalTransform2DComponent() : IEcsComponent
         set
         {
             _rotation = value;
-            DirtyState |= EcsConstants.TransformDirtyStates.Rotation;
+            DirtyState |= TransformDirtyStates.Rotation;
         }
     }
 
-    public EcsConstants.TransformDirtyStates DirtyState = EcsConstants.TransformDirtyStates.All;
+    public TransformDirtyStates DirtyState = TransformDirtyStates.All;
 }

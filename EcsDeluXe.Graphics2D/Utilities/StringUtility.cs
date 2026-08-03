@@ -1,5 +1,4 @@
-﻿using EcsDeluXe.Common;
-using EcsDeluXe.Entities;
+﻿using EcsDeluXe.Entities;
 using EcsDeluXe.Graphics2D.Components;
 using EcsDeluXe.Scenes;
 using FontStashSharp;
@@ -135,10 +134,10 @@ public static class StringUtility
         float offsetXMultiplier;
         switch (drawableText2D.TextAlignment)
         {
-            case EcsConstants.HorizontalAlignment.Center:
+            case DrawableText2DComponent.HorizontalAlignment.Center:
                 offsetXMultiplier = 0.5f;
                 break;
-            case EcsConstants.HorizontalAlignment.Right:
+            case DrawableText2DComponent.HorizontalAlignment.Right:
                 offsetXMultiplier = 1f;
                 break;
             default:

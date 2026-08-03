@@ -1,5 +1,4 @@
-﻿using EcsDeluXe.Common;
-using EcsDeluXe.Components;
+﻿using EcsDeluXe.Components;
 using FontStashSharp;
 using Microsoft.Xna.Framework;
 using System.Collections.Generic;
@@ -8,6 +7,13 @@ namespace EcsDeluXe.Graphics2D.Components;
 
 public struct DrawableText2DComponent() : IEcsComponent
 {
+    public enum HorizontalAlignment
+    {
+        Left,
+        Center,
+        Right,
+    }
+
     private SpriteFontBase _font;
     public SpriteFontBase Font
     {
@@ -19,8 +25,8 @@ public struct DrawableText2DComponent() : IEcsComponent
         }
     }
 
-    private EcsConstants.HorizontalAlignment _textAlignment = EcsConstants.HorizontalAlignment.Left;
-    public EcsConstants.HorizontalAlignment TextAlignment
+    private HorizontalAlignment _textAlignment = HorizontalAlignment.Left;
+    public HorizontalAlignment TextAlignment
     {
         get => _textAlignment;
         set

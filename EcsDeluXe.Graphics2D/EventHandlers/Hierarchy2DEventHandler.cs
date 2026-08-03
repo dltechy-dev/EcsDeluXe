@@ -3,6 +3,7 @@ using EcsDeluXe.Events;
 using EcsDeluXe.Graphics2D.Components;
 using EcsDeluXe.Graphics2D.Utilities;
 using EcsDeluXe.Scenes;
+using EcsDeluXe.Utilities;
 using System;
 using System.Runtime.InteropServices;
 

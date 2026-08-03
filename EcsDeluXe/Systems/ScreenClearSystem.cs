@@ -1,9 +1,8 @@
 ﻿using EcsDeluXe.Scenes;
-using EcsDeluXe.Systems;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
-namespace EcsDeluXe.Graphics2D.Systems;
+namespace EcsDeluXe.Systems;
 
 public sealed class ScreenClearSystem(Color screenColor) : EcsCustomDrawSystem
 {

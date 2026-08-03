@@ -1,6 +1,6 @@
 ﻿using EcsDeluXe.Components;
 using EcsDeluXe.Entities;
-using EcsDeluXe.Graphics2D.Utilities;
+using EcsDeluXe.Utilities;
 using System.Collections.Generic;
 
 namespace EcsDeluXe.Graphics2D.Components;

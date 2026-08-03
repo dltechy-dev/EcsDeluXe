@@ -24,6 +24,7 @@ An ECS engine for C# and MonoGame, designed for performance without sacrificing 
   - [Organizing System Data](#organizing-system-data)
   - [Caching Spans](#caching-spans)
   - [Custom Systems](#custom-systems)
+  - [Screen Clearing](#screen-clearing)
 - [Events](#events)
   - [Creating Events](#creating-events)
   - [Listening for Events](#listening-for-events)
@@ -457,8 +458,7 @@ If your system doesn't require per-frame state, inherit from the non-generic bas
 ```csharp
 public sealed class MovementSystem : EcsEntityUpdateSystem
 {
-    public MovementSystem()
-        : base(typeof(Transform), typeof(Velocity))
+    public MovementSystem() : base(typeof(Transform), typeof(Velocity))
     {
     }
 
@@ -712,6 +712,24 @@ Use custom systems for logic that:
 > They automatically iterate matching entities and encourage efficient data-oriented code.
 >
 > Reserve custom systems for cases where automatic entity iteration is unnecessary or a specialized execution flow is required.
+
+---
+
+### Screen Clearing
+
+Unlike MonoGame's default template, EcsDeluXe does **not** automatically clear the screen every frame. This gives you complete control over your rendering pipeline.
+
+If your game should clear the screen before drawing, register `ScreenClearSystem` as the **first** draw system.
+
+```csharp
+ScreenClearSystem screenClearSystem = new(Color.CornflowerBlue);
+SystemManager.AddDrawSystem(screenClearSystem);
+
+// Or in a single line
+SystemManager.AddDrawSystem(new ScreenClearSystem(Color.CornflowerBlue));
+```
+
+Games that fully overwrite the back buffer every frame may choose not to register this system.
 
 ---
 
