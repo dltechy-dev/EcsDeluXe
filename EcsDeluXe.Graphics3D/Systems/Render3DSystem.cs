@@ -13,21 +13,39 @@ namespace EcsDeluXe.Graphics3D.Systems;
 
 public sealed class Render3DSystem : EcsEntityDrawSystem<Render3DSystem.State>
 {
-    private readonly BasicEffect _effect;
-
     public ref struct State()
     {
         public Span<Model3DComponent> Model3DSpan;
     }
 
-    public Render3DSystem() : base(typeof(Model3DComponent), typeof(LocalTransform3DComponent))
+    public Render3DSystem() : base(typeof(Model3DComponent), typeof(PoseComponent), typeof(LocalTransform3DComponent))
     {
+    }
+
+    public override void Load(EcsScene scene)
+    {
+        Entity mainCameraEntity = scene.EntityManager.GetRootComponent<MainCameraComponent>().Entity;
+        ref var camera = ref scene.EntityManager.GetComponent<CameraComponent>(mainCameraEntity);
+
+        camera.Effect = new(scene.Game.GraphicsDevice);
+        camera.Effect.EnableDefaultLighting();
+
+        camera.Effect.Texture = new Texture2D(scene.Game.GraphicsDevice, 1, 1);
+        camera.Effect.Texture.SetData([Color.White]);
+    }
+
+    public override void Unload(EcsScene scene)
+    {
+        Entity mainCameraEntity = scene.EntityManager.GetRootComponent<MainCameraComponent>().Entity;
+        ref var camera = ref scene.EntityManager.GetComponent<CameraComponent>(mainCameraEntity);
+
+        camera.Effect.Texture.Dispose();
+        camera.Effect.Dispose();
     }
 
     public override void Begin(EcsScene scene, SpriteBatch spriteBatch, GameTime gameTime, ref State state)
     {
         Entity mainCameraEntity = scene.EntityManager.GetRootComponent<MainCameraComponent>().Entity;
-
         ref var camera = ref scene.EntityManager.GetComponent<CameraComponent>(mainCameraEntity);
         ref var cameraWorldTransform = ref Transform3DUtility.ResolveWorldTransform(scene, mainCameraEntity);
 
@@ -35,11 +53,6 @@ public sealed class Render3DSystem : EcsEntityDrawSystem<Render3DSystem.State>
         Vector3 cameraTarget = cameraPosition + Vector3.Normalize(cameraWorldTransform.Transform.Forward);
         Vector3 cameraUpVector = Vector3.Normalize(cameraWorldTransform.Transform.Up);
 
-        if (camera.Effect == null)
-        {
-            camera.Effect = new(scene.Game.GraphicsDevice);
-            camera.Effect.EnableDefaultLighting();
-        }
         camera.Effect.View = Matrix.CreateLookAt(cameraPosition, cameraTarget, cameraUpVector);
         camera.Effect.Projection = Matrix.CreatePerspectiveFieldOfView(
             camera.FieldOfView,
@@ -56,12 +69,12 @@ public sealed class Render3DSystem : EcsEntityDrawSystem<Render3DSystem.State>
     public override void DrawEntity(EcsScene scene, SpriteBatch spriteBatch, GameTime gameTime, Archetype archetype, int archetypeEntityIndex, ref State state)
     {
         Entity mainCameraEntity = scene.EntityManager.GetRootComponent<MainCameraComponent>().Entity;
-
         ref var camera = ref scene.EntityManager.GetComponent<CameraComponent>(mainCameraEntity);
 
         Entity entity = archetype[archetypeEntityIndex];
         ref var model3D = ref state.Model3DSpan[archetypeEntityIndex];
         ref var worldTransform3D = ref Transform3DUtility.ResolveWorldTransform(scene, entity);
+        ref Matrix[][] boneSkinTransforms = ref PoseUtility.ResolveBoneSkinTransforms(scene, entity);
 
         camera.Effect.World = worldTransform3D.Transform;
 
@@ -69,6 +82,9 @@ public sealed class Render3DSystem : EcsEntityDrawSystem<Render3DSystem.State>
         {
             MeshInstance meshInstance = model3D.Model.MeshInstances[meshInstanceIndex];
             Mesh mesh = model3D.Model.Meshes[meshInstance.MeshIndex];
+
+            camera.Effect.SetBoneTransforms(meshInstance.SkeletonIndex.HasValue ? boneSkinTransforms[meshInstance.SkeletonIndex.Value] : null);
+
             for (int primitiveIndex = 0; primitiveIndex < mesh.Primitives.Length; primitiveIndex++)
             {
                 Primitive primitive = mesh.Primitives[primitiveIndex];

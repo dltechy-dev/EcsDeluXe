@@ -9,5 +9,5 @@ public struct CameraComponent : IEcsComponent
     public float NearPlaneDistance;
     public float FarPlaneDistance;
 
-    public BasicEffect Effect;
+    public SkinnedEffect Effect;
 }

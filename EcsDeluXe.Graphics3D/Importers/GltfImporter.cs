@@ -18,11 +18,17 @@ public sealed class GltfImporter
     {
         ModelRoot gltf = ModelRoot.Load(path);
 
+        Mesh[] meshes = LoadMeshes(graphicsDevice, gltf);
+        (Skeleton[] skeletons, int maxBoneCount) = LoadSkeletons(gltf);
+        MeshInstance[] meshInstances = LoadMeshInstances(gltf);
+
         return new Model3D()
         {
-            Meshes = LoadMeshes(graphicsDevice, gltf),
-            Skeletons = LoadSkeletons(gltf),
-            MeshInstances = LoadMeshInstances(gltf),
+            Meshes = meshes,
+            Skeletons = skeletons,
+            MeshInstances = meshInstances,
+
+            MaxBoneCount = maxBoneCount,
         };
     }
 
@@ -128,9 +134,11 @@ public sealed class GltfImporter
         return meshes;
     }
 
-    private static Skeleton[] LoadSkeletons(ModelRoot gltf)
+    private static (Skeleton[], int) LoadSkeletons(ModelRoot gltf)
     {
         Dictionary<Node, int> jointLookup = [];
+
+        int maxBoneCount = 0;
 
         var skeletons = new Skeleton[gltf.LogicalSkins.Count];
         for (int skinIndex = 0; skinIndex < gltf.LogicalSkins.Count; skinIndex++)
@@ -167,10 +175,39 @@ public sealed class GltfImporter
                 bones[jointIndex] = new()
                 {
                     Name = joint.Name,
+
                     ParentIndex = parentIndex,
+                    FirstChildIndex = -1,
+                    NextSiblingIndex = -1,
+
                     LocalBindTransform = joint.LocalMatrix,
                     InverseBindMatrix = inverseBindMatrices[jointIndex],
                 };
+            }
+
+            var lastChildIndices = new int[skin.Joints.Count];
+            for (int jointIndex = 0; jointIndex < skin.Joints.Count; jointIndex++)
+            {
+                Bone bone = bones[jointIndex];
+                if (bone.ParentIndex == -1)
+                {
+                    continue;
+                }
+
+                Bone parentBone = bones[bone.ParentIndex];
+                if (parentBone.FirstChildIndex == -1)
+                {
+                    parentBone.FirstChildIndex = jointIndex;
+                }
+                else
+                {
+                    int siblingIndex = lastChildIndices[bone.ParentIndex];
+                    Bone siblingBone = bones[siblingIndex];
+
+                    siblingBone.NextSiblingIndex = jointIndex;
+                }
+
+                lastChildIndices[bone.ParentIndex] = jointIndex;
             }
 
             skeletons[skinIndex] = new()
@@ -178,9 +215,14 @@ public sealed class GltfImporter
                 Bones = bones,
                 RootBoneIndex = rootBoneIndex,
             };
+
+            if (bones.Length > maxBoneCount)
+            {
+                maxBoneCount = bones.Length;
+            }
         }
 
-        return skeletons;
+        return (skeletons, maxBoneCount);
     }
 
     private static MeshInstance[] LoadMeshInstances(ModelRoot gltf)

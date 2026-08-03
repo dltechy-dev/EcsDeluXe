@@ -15,6 +15,7 @@ public static class Transform3DUtility
         scene.EntityManager.AddRootComponentsImmediate(typeof(MainCameraComponent));
 
         Hierarchy3DEventHandler.Initialize(scene);
+        PoseEventHandler.Initialize(scene);
     }
 
     public static void SetParent(EcsScene scene, Entity entity, Entity parentEntity)
