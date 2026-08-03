@@ -1,8 +1,14 @@
 ﻿using EcsDeluXe.Graphics3D.Models;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Graphics.PackedVector;
 using SharpGLTF.Memory;
-using SharpGLTF.Schema2;
+using System.Collections.Generic;
+using Accessor = SharpGLTF.Schema2.Accessor;
+using MeshPrimitive = SharpGLTF.Schema2.MeshPrimitive;
+using ModelRoot = SharpGLTF.Schema2.ModelRoot;
+using Node = SharpGLTF.Schema2.Node;
+using Skin = SharpGLTF.Schema2.Skin;
 
 namespace EcsDeluXe.Graphics3D.Importers;
 
@@ -12,7 +18,17 @@ public sealed class GltfImporter
     {
         ModelRoot gltf = ModelRoot.Load(path);
 
-        var meshes = new Models.Mesh[gltf.LogicalMeshes.Count];
+        return new Model3D()
+        {
+            Meshes = LoadMeshes(graphicsDevice, gltf),
+            Skeletons = LoadSkeletons(gltf),
+            MeshInstances = LoadMeshInstances(gltf),
+        };
+    }
+
+    private static Mesh[] LoadMeshes(GraphicsDevice graphicsDevice, ModelRoot gltf)
+    {
+        var meshes = new Mesh[gltf.LogicalMeshes.Count];
         for (int meshIndex = 0; meshIndex < gltf.LogicalMeshes.Count; meshIndex++)
         {
             SharpGLTF.Schema2.Mesh mesh = gltf.LogicalMeshes[meshIndex];
@@ -35,27 +51,63 @@ public sealed class GltfImporter
                     texCoords = texCoordAccessor.AsVector2Array();
                 }
 
+                IAccessorArray<System.Numerics.Vector4> joints = null;
+                bool hasJoints = primitive.VertexAccessors.TryGetValue("JOINTS_0", out Accessor jointAccessor);
+                if (hasJoints)
+                {
+                    joints = jointAccessor.AsVector4Array();
+                }
+
+                IAccessorArray<System.Numerics.Vector4> weights = null;
+                bool hasWeights = primitive.VertexAccessors.TryGetValue("WEIGHTS_0", out Accessor weightAccessor);
+                if (hasWeights)
+                {
+                    weights = weightAccessor.AsVector4Array();
+                }
+
                 IAccessorArray<uint> indexArray = primitive.IndexAccessor.AsIndexArray();
 
-                var vertices = new Vertex[positions.Count];
-                for (int positionIndex = 0; positionIndex < positions.Count; positionIndex++)
+                VertexBuffer vertexBuffer;
+                if (hasJoints)
                 {
-                    vertices[positionIndex] = new()
+                    var vertices = new SkinnedVertex[positions.Count];
+                    for (int positionIndex = 0; positionIndex < positions.Count; positionIndex++)
                     {
-                        Position = positions[positionIndex],
-                        Normal = normals[positionIndex],
-                        TexCoord = hasTexCoords ? texCoords[positionIndex] : Vector2.Zero,
-                    };
+                        vertices[positionIndex] = new()
+                        {
+                            Position = positions[positionIndex],
+                            Normal = normals[positionIndex],
+                            TexCoord = hasTexCoords ? texCoords[positionIndex] : Vector2.Zero,
+
+                            BoneIndices = new Byte4(joints[positionIndex]),
+                            BoneWeights = weights[positionIndex],
+                        };
+                    }
+                    vertexBuffer = new(graphicsDevice, SkinnedVertex.VertexDeclaration, positions.Count, BufferUsage.WriteOnly);
+                    vertexBuffer.SetData(vertices);
                 }
-                VertexBuffer vertexBuffer = new(graphicsDevice, Vertex.VertexDeclaration, vertices.Length, BufferUsage.WriteOnly);
-                vertexBuffer.SetData(vertices);
+                else
+                {
+                    var vertices = new StaticVertex[positions.Count];
+                    for (int positionIndex = 0; positionIndex < positions.Count; positionIndex++)
+                    {
+                        vertices[positionIndex] = new()
+                        {
+                            Position = positions[positionIndex],
+                            Normal = normals[positionIndex],
+                            TexCoord = hasTexCoords ? texCoords[positionIndex] : Vector2.Zero,
+                        };
+                    }
+                    vertexBuffer = new(graphicsDevice, StaticVertex.VertexDeclaration, positions.Count, BufferUsage.WriteOnly);
+                    vertexBuffer.SetData(vertices);
+                }
 
                 var indices = new uint[indexArray.Count];
                 for (int indexIndex = 0; indexIndex < indexArray.Count; indexIndex++)
                 {
                     indices[indexIndex] = indexArray[indexIndex];
                 }
-                IndexBuffer indexBuffer = new(graphicsDevice, IndexElementSize.ThirtyTwoBits, indices.Length, BufferUsage.WriteOnly);
+                IndexBuffer indexBuffer = new(graphicsDevice, IndexElementSize.ThirtyTwoBits, indexArray.Count, BufferUsage.WriteOnly);
                 indexBuffer.SetData(indices);
 
                 primitives[primitiveIndex] = new()
@@ -73,11 +125,109 @@ public sealed class GltfImporter
             };
         }
 
-        Model3D model = new()
-        {
-            Meshes = meshes,
-        };
+        return meshes;
+    }
 
-        return model;
+    private static Skeleton[] LoadSkeletons(ModelRoot gltf)
+    {
+        Dictionary<Node, int> jointLookup = [];
+
+        var skeletons = new Skeleton[gltf.LogicalSkins.Count];
+        for (int skinIndex = 0; skinIndex < gltf.LogicalSkins.Count; skinIndex++)
+        {
+            Skin skin = gltf.LogicalSkins[skinIndex];
+
+            jointLookup.Clear();
+            for (int jointIndex = 0; jointIndex < skin.Joints.Count; jointIndex++)
+            {
+                jointLookup.Add(skin.Joints[jointIndex], jointIndex);
+            }
+
+            IReadOnlyList<System.Numerics.Matrix4x4> inverseBindMatrices = skin.InverseBindMatrices;
+
+            int rootBoneIndex = 0;
+
+            var bones = new Bone[skin.Joints.Count];
+            for (int jointIndex = 0; jointIndex < skin.Joints.Count; jointIndex++)
+            {
+                Node joint = skin.Joints[jointIndex];
+
+                int parentIndex = -1;
+
+                if (joint.VisualParent != null && jointLookup.TryGetValue(joint.VisualParent, out int parent))
+                {
+                    parentIndex = parent;
+                }
+
+                if (parentIndex == -1)
+                {
+                    rootBoneIndex = jointIndex;
+                }
+
+                bones[jointIndex] = new()
+                {
+                    Name = joint.Name,
+                    ParentIndex = parentIndex,
+                    LocalBindTransform = joint.LocalMatrix,
+                    InverseBindMatrix = inverseBindMatrices[jointIndex],
+                };
+            }
+
+            skeletons[skinIndex] = new()
+            {
+                Bones = bones,
+                RootBoneIndex = rootBoneIndex,
+            };
+        }
+
+        return skeletons;
+    }
+
+    private static MeshInstance[] LoadMeshInstances(ModelRoot gltf)
+    {
+        List<MeshInstance> meshInstances = [];
+        for (int nodeIndex = 0; nodeIndex < gltf.LogicalNodes.Count; nodeIndex++)
+        {
+            Node node = gltf.LogicalNodes[nodeIndex];
+
+            if (node.Mesh == null)
+            {
+                continue;
+            }
+
+            int meshIndex;
+            for (meshIndex = 0; meshIndex < gltf.LogicalMeshes.Count; meshIndex++)
+            {
+                if (gltf.LogicalMeshes[meshIndex] == node.Mesh)
+                {
+                    break;
+                }
+            }
+
+            int? skeletonIndex = null;
+            if (node.Skin != null)
+            {
+                int skinIndex;
+                for (skinIndex = 0; skinIndex < gltf.LogicalSkins.Count; skinIndex++)
+                {
+                    if (gltf.LogicalSkins[skinIndex] == node.Skin)
+                    {
+                        break;
+                    }
+                }
+                skeletonIndex = skinIndex;
+            }
+
+            meshInstances.Add(new MeshInstance()
+            {
+                MeshIndex = meshIndex,
+
+                SkeletonIndex = skeletonIndex,
+
+                LocalTransform = node.LocalTransform.Matrix,
+            });
+        }
+
+        return [.. meshInstances];
     }
 }

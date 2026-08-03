@@ -1,10 +1,9 @@
 ﻿using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
-using Microsoft.Xna.Framework.Graphics.PackedVector;
 
 namespace EcsDeluXe.Graphics3D.Models;
 
-public struct Vertex : IVertexType
+public struct StaticVertex : IVertexType
 {
     public Vector3 Position;
     public Vector3 Normal;

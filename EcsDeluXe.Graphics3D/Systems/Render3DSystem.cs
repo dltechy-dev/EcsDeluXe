@@ -65,9 +65,10 @@ public sealed class Render3DSystem : EcsEntityDrawSystem<Render3DSystem.State>
 
         camera.Effect.World = worldTransform3D.Transform;
 
-        for (int meshIndex = 0; meshIndex < model3D.Model.Meshes.Length; meshIndex++)
+        for (int meshInstanceIndex = 0; meshInstanceIndex < model3D.Model.MeshInstances.Length; meshInstanceIndex++)
         {
-            Mesh mesh = model3D.Model.Meshes[meshIndex];
+            MeshInstance meshInstance = model3D.Model.MeshInstances[meshInstanceIndex];
+            Mesh mesh = model3D.Model.Meshes[meshInstance.MeshIndex];
             for (int primitiveIndex = 0; primitiveIndex < mesh.Primitives.Length; primitiveIndex++)
             {
                 Primitive primitive = mesh.Primitives[primitiveIndex];
