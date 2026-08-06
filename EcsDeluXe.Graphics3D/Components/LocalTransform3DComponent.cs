@@ -1,10 +1,23 @@
 ﻿using EcsDeluXe.Components;
 using Microsoft.Xna.Framework;
+using System;
 
 namespace EcsDeluXe.Graphics3D.Components;
 
 public struct LocalTransform3DComponent() : IEcsComponent
 {
+    [Flags]
+    public enum TransformDirtyStates
+    {
+        Clean = 0x00,
+
+        Position = 0x01,
+        Rotation = 0x02,
+        Scale = 0x04,
+
+        All = 0x07,
+    }
+
     private Vector3 _position;
     public Vector3 Position
     {
@@ -12,7 +25,7 @@ public struct LocalTransform3DComponent() : IEcsComponent
         set
         {
             _position = value;
-            IsDirty = true;
+            DirtyState |= TransformDirtyStates.Position;
         }
     }
 
@@ -23,7 +36,7 @@ public struct LocalTransform3DComponent() : IEcsComponent
         set
         {
             _scale = value;
-            IsDirty = true;
+            DirtyState |= TransformDirtyStates.Scale;
         }
     }
 
@@ -34,9 +47,9 @@ public struct LocalTransform3DComponent() : IEcsComponent
         set
         {
             _rotation = value;
-            IsDirty = true;
+            DirtyState |= TransformDirtyStates.Rotation;
         }
     }
 
-    public bool IsDirty = true;
+    public TransformDirtyStates DirtyState = TransformDirtyStates.All;
 }

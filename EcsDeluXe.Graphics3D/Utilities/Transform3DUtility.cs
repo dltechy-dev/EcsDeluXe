@@ -39,7 +39,7 @@ public static class Transform3DUtility
         UnsetChildImmediate(scene, entity, hierarchy3D.Parent);
 
         hierarchy3D.Parent = parentEntity;
-        localTransform3D.IsDirty = true;
+        localTransform3D.DirtyState = LocalTransform3DComponent.TransformDirtyStates.All;
 
         SetChildImmediate(scene, entity, parentEntity);
     }
@@ -65,7 +65,7 @@ public static class Transform3DUtility
         UnsetChildImmediate(scene, entity, hierarchy3D.Parent);
 
         hierarchy3D.Parent = null;
-        localTransform3D.IsDirty = true;
+        localTransform3D.DirtyState = LocalTransform3DComponent.TransformDirtyStates.All;
 
         if (hierarchy3D.ChildEntities.Count == 0)
         {
@@ -147,7 +147,7 @@ public static class Transform3DUtility
                 hasParent = true;
             }
 
-            if (localTransform3D.IsDirty)
+            if (localTransform3D.DirtyState != LocalTransform3DComponent.TransformDirtyStates.Clean)
             {
                 Span<Entity> childEntities = CollectionsMarshal.AsSpan(hierarchy3D.ChildEntities);
                 for (int childIndex = 0; childIndex < childEntities.Length; childIndex++)
@@ -156,29 +156,55 @@ public static class Transform3DUtility
 
                     ref var childLocalTransform3D = ref scene.EntityManager.GetComponent<LocalTransform3DComponent>(childEntity);
 
-                    childLocalTransform3D.IsDirty = true;
+                    childLocalTransform3D.DirtyState |= localTransform3D.DirtyState;
                 }
             }
         }
 
-        if (!localTransform3D.IsDirty)
+        if (localTransform3D.DirtyState == LocalTransform3DComponent.TransformDirtyStates.Clean)
         {
             return;
         }
-
-        worldTransform3D.Transform =
-            Matrix.CreateScale(localTransform3D.Scale) *
-            Matrix.CreateFromQuaternion(localTransform3D.Rotation) *
-            Matrix.CreateTranslation(localTransform3D.Position);
 
         if (hasParent)
         {
             ref var hierarchy3D = ref scene.EntityManager.GetComponent<Hierarchy3DComponent>(entity);
             ref var parentWorldTransform3D = ref scene.EntityManager.GetComponent<WorldTransform3DComponent>(hierarchy3D.Parent);
 
-            worldTransform3D.Transform *= parentWorldTransform3D.Transform;
+            worldTransform3D.Position = localTransform3D.Position * parentWorldTransform3D.Scale;
+            worldTransform3D.Position = Vector3.Transform(worldTransform3D.Position, parentWorldTransform3D.Rotation);
+            worldTransform3D.Position += parentWorldTransform3D.Position;
+
+            if ((localTransform3D.DirtyState & LocalTransform3DComponent.TransformDirtyStates.Rotation) != 0)
+            {
+                worldTransform3D.Rotation = parentWorldTransform3D.Rotation * localTransform3D.Rotation;
+            }
+            if ((localTransform3D.DirtyState & LocalTransform3DComponent.TransformDirtyStates.Scale) != 0)
+            {
+                worldTransform3D.Scale = parentWorldTransform3D.Scale * localTransform3D.Scale;
+            }
+        }
+        else
+        {
+            if ((localTransform3D.DirtyState & LocalTransform3DComponent.TransformDirtyStates.Position) != 0)
+            {
+                worldTransform3D.Position = localTransform3D.Position;
+            }
+            if ((localTransform3D.DirtyState & LocalTransform3DComponent.TransformDirtyStates.Rotation) != 0)
+            {
+                worldTransform3D.Rotation = localTransform3D.Rotation;
+            }
+            if ((localTransform3D.DirtyState & LocalTransform3DComponent.TransformDirtyStates.Scale) != 0)
+            {
+                worldTransform3D.Scale = localTransform3D.Scale;
+            }
         }
 
-        localTransform3D.IsDirty = false;
+        worldTransform3D.Transform =
+            Matrix.CreateScale(worldTransform3D.Scale) *
+            Matrix.CreateFromQuaternion(worldTransform3D.Rotation) *
+            Matrix.CreateTranslation(worldTransform3D.Position);
+
+        localTransform3D.DirtyState = LocalTransform3DComponent.TransformDirtyStates.Clean;
     }
 }

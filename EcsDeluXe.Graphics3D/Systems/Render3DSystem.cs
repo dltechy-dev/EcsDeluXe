@@ -74,7 +74,7 @@ public sealed class Render3DSystem : EcsEntityDrawSystem<Render3DSystem.State>
         Entity entity = archetype[archetypeEntityIndex];
         ref var model3D = ref state.Model3DSpan[archetypeEntityIndex];
         ref var worldTransform3D = ref Transform3DUtility.ResolveWorldTransform(scene, entity);
-        ref Matrix[][] boneSkinTransforms = ref PoseUtility.ResolveBoneSkinTransforms(scene, entity);
+        Matrix[][] boneSkinTransforms = PoseUtility.ResolveBoneSkinTransforms(scene, entity);
 
         camera.Effect.World = worldTransform3D.Transform;
 

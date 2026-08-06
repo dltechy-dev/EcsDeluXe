@@ -173,7 +173,7 @@ public static class Transform2DUtility
 
             Vector2 parentSize = GetEntitySize(scene, hierarchy2D.Parent);
 
-            worldTransform2D.Position = localTransform2D.Position + (parentSize * GetParentAnchorMultipliers(localTransform2D.ParentAnchor) - parentWorldTransform2D.Origin) * parentWorldTransform2D.Scale;
+            worldTransform2D.Position = (localTransform2D.Position + (parentSize * GetParentAnchorMultipliers(localTransform2D.ParentAnchor) - parentWorldTransform2D.Origin)) * parentWorldTransform2D.Scale;
             worldTransform2D.Position.Rotate(parentWorldTransform2D.Rotation);
             worldTransform2D.Position += parentWorldTransform2D.Position;
 

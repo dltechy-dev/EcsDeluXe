@@ -6,7 +6,7 @@ namespace EcsDeluXe.Graphics3D.Components;
 public struct PoseComponent : IEcsComponent
 {
     public LocalTransform3DComponent[][] BoneLocalTransforms;
+    public WorldTransform3DComponent[][] BoneWorldTransforms;
 
-    internal Matrix[][] BoneWorldTransforms;
-    internal Matrix[][] BoneSkinTransforms;
+    public Matrix[][] BoneSkinTransforms;
 }
