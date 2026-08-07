@@ -15,6 +15,8 @@ public sealed class Render3DSystem : EcsEntityDrawSystem<Render3DSystem.State>
 {
     public ref struct State()
     {
+        public RenderTargetBinding[] OriginalRenderTargets;
+
         public Span<Model3DComponent> Model3DSpan;
     }
 
@@ -47,18 +49,13 @@ public sealed class Render3DSystem : EcsEntityDrawSystem<Render3DSystem.State>
     {
         Entity mainCameraEntity = scene.EntityManager.GetRootComponent<MainCameraComponent>().Entity;
         ref var camera = ref scene.EntityManager.GetComponent<CameraComponent>(mainCameraEntity);
-        ref var cameraWorldTransform = ref Transform3DUtility.ResolveWorldTransform(scene, mainCameraEntity);
+        ref var cameraCache = ref scene.EntityManager.GetComponent<CameraCacheComponent>(mainCameraEntity);
 
-        Vector3 cameraPosition = cameraWorldTransform.Transform.Translation;
-        Vector3 cameraTarget = cameraPosition + Vector3.Normalize(cameraWorldTransform.Transform.Forward);
-        Vector3 cameraUpVector = Vector3.Normalize(cameraWorldTransform.Transform.Up);
+        camera.Effect.View = cameraCache.ViewMatrix;
+        camera.Effect.Projection = cameraCache.ProjectionMatrix;
 
-        camera.Effect.View = Matrix.CreateLookAt(cameraPosition, cameraTarget, cameraUpVector);
-        camera.Effect.Projection = Matrix.CreatePerspectiveFieldOfView(
-            camera.FieldOfView,
-            scene.Game.GraphicsDevice.Viewport.AspectRatio,
-            camera.NearPlaneDistance,
-            camera.FarPlaneDistance);
+        state.OriginalRenderTargets = scene.Game.GraphicsDevice.GetRenderTargets();
+        scene.Game.GraphicsDevice.SetRenderTarget(camera.RenderTarget);
     }
 
     public override void ProcessArchetypeChange(EcsScene scene, SpriteBatch spriteBatch, GameTime gameTime, Archetype archetype, ref State state)
@@ -101,5 +98,10 @@ public sealed class Render3DSystem : EcsEntityDrawSystem<Render3DSystem.State>
                 }
             }
         }
+    }
+
+    public override void End(EcsScene scene, SpriteBatch spriteBatch, GameTime gameTime, ref State state)
+    {
+        scene.Game.GraphicsDevice.SetRenderTargets(state.OriginalRenderTargets);
     }
 }

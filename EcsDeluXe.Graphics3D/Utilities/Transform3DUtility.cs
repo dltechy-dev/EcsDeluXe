@@ -12,8 +12,6 @@ public static class Transform3DUtility
 {
     public static void Initialize(EcsScene scene)
     {
-        scene.EntityManager.AddRootComponentsImmediate(typeof(MainCameraComponent));
-
         Hierarchy3DEventHandler.Initialize(scene);
         PoseEventHandler.Initialize(scene);
     }
