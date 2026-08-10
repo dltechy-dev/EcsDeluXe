@@ -11,8 +11,10 @@ using System;
 
 namespace EcsDeluXe.Graphics3D.Systems;
 
-public sealed class Render3DSystem : EcsEntityDrawSystem<Render3DSystem.State>
+public class Render3DSystem : EcsEntityDrawSystem<Render3DSystem.State>
 {
+    protected Entity _cameraEntity;
+
     public ref struct State()
     {
         public RenderTargetBinding[] OriginalRenderTargets;
@@ -24,10 +26,15 @@ public sealed class Render3DSystem : EcsEntityDrawSystem<Render3DSystem.State>
     {
     }
 
+    private Entity GetCameraEntity(EcsScene scene)
+    {
+        return _cameraEntity ?? scene.EntityManager.GetRootComponent<MainCameraComponent>().Entity;
+    }
+
     public override void Load(EcsScene scene)
     {
-        Entity mainCameraEntity = scene.EntityManager.GetRootComponent<MainCameraComponent>().Entity;
-        ref var camera = ref scene.EntityManager.GetComponent<CameraComponent>(mainCameraEntity);
+        Entity cameraEntity = GetCameraEntity(scene);
+        ref CameraComponent camera = ref scene.EntityManager.GetComponent<CameraComponent>(cameraEntity);
 
         camera.Effect = new(scene.Game.GraphicsDevice);
         camera.Effect.EnableDefaultLighting();
@@ -38,8 +45,8 @@ public sealed class Render3DSystem : EcsEntityDrawSystem<Render3DSystem.State>
 
     public override void Unload(EcsScene scene)
     {
-        Entity mainCameraEntity = scene.EntityManager.GetRootComponent<MainCameraComponent>().Entity;
-        ref var camera = ref scene.EntityManager.GetComponent<CameraComponent>(mainCameraEntity);
+        Entity cameraEntity = GetCameraEntity(scene);
+        ref var camera = ref scene.EntityManager.GetComponent<CameraComponent>(cameraEntity);
 
         camera.Effect.Texture.Dispose();
         camera.Effect.Dispose();
@@ -47,9 +54,9 @@ public sealed class Render3DSystem : EcsEntityDrawSystem<Render3DSystem.State>
 
     public override void Begin(EcsScene scene, SpriteBatch spriteBatch, GameTime gameTime, ref State state)
     {
-        Entity mainCameraEntity = scene.EntityManager.GetRootComponent<MainCameraComponent>().Entity;
-        ref var camera = ref scene.EntityManager.GetComponent<CameraComponent>(mainCameraEntity);
-        ref var cameraCache = ref scene.EntityManager.GetComponent<CameraCacheComponent>(mainCameraEntity);
+        Entity cameraEntity = GetCameraEntity(scene);
+        ref var camera = ref scene.EntityManager.GetComponent<CameraComponent>(cameraEntity);
+        ref var cameraCache = ref scene.EntityManager.GetComponent<CameraCacheComponent>(cameraEntity);
 
         camera.Effect.View = cameraCache.ViewMatrix;
         camera.Effect.Projection = cameraCache.ProjectionMatrix;
@@ -65,8 +72,8 @@ public sealed class Render3DSystem : EcsEntityDrawSystem<Render3DSystem.State>
 
     public override void DrawEntity(EcsScene scene, SpriteBatch spriteBatch, GameTime gameTime, Archetype archetype, int archetypeEntityIndex, ref State state)
     {
-        Entity mainCameraEntity = scene.EntityManager.GetRootComponent<MainCameraComponent>().Entity;
-        ref var camera = ref scene.EntityManager.GetComponent<CameraComponent>(mainCameraEntity);
+        Entity cameraEntity = GetCameraEntity(scene);
+        ref var camera = ref scene.EntityManager.GetComponent<CameraComponent>(cameraEntity);
 
         Entity entity = archetype[archetypeEntityIndex];
         ref var model3D = ref state.Model3DSpan[archetypeEntityIndex];
@@ -88,6 +95,7 @@ public sealed class Render3DSystem : EcsEntityDrawSystem<Render3DSystem.State>
 
                 scene.Game.GraphicsDevice.SetVertexBuffer(primitive.VertexBuffer);
                 scene.Game.GraphicsDevice.Indices = primitive.IndexBuffer;
+                scene.Game.GraphicsDevice.DepthStencilState = DepthStencilState.Default;
                 scene.Game.GraphicsDevice.RasterizerState = RasterizerState.CullClockwise;
 
                 foreach (EffectPass pass in camera.Effect.CurrentTechnique.Passes)
