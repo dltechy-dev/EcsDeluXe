@@ -11,7 +11,7 @@ using System;
 
 namespace EcsDeluXe.Graphics3D.Systems;
 
-public class Render3DSystem : EcsEntityDrawSystem<Render3DSystem.State>
+public class RenderBasic3DSystem : EcsEntityDrawSystem<RenderBasic3DSystem.State>
 {
     protected Entity _cameraEntity;
 
@@ -19,10 +19,12 @@ public class Render3DSystem : EcsEntityDrawSystem<Render3DSystem.State>
     {
         public RenderTargetBinding[] OriginalRenderTargets;
 
+        public ref CameraComponent Camera;
+
         public Span<Model3DComponent> Model3DSpan;
     }
 
-    public Render3DSystem() : base(typeof(Model3DComponent), typeof(PoseComponent), typeof(LocalTransform3DComponent))
+    public RenderBasic3DSystem() : base(typeof(Model3DComponent), typeof(LocalTransform3DComponent))
     {
     }
 
@@ -31,38 +33,26 @@ public class Render3DSystem : EcsEntityDrawSystem<Render3DSystem.State>
         return _cameraEntity ?? scene.EntityManager.GetRootComponent<MainCameraComponent>().Entity;
     }
 
-    public override void Load(EcsScene scene)
-    {
-        Entity cameraEntity = GetCameraEntity(scene);
-        ref CameraComponent camera = ref scene.EntityManager.GetComponent<CameraComponent>(cameraEntity);
-
-        camera.Effect = new(scene.Game.GraphicsDevice);
-        camera.Effect.EnableDefaultLighting();
-
-        camera.Effect.Texture = new Texture2D(scene.Game.GraphicsDevice, 1, 1);
-        camera.Effect.Texture.SetData([Color.White]);
-    }
-
-    public override void Unload(EcsScene scene)
-    {
-        Entity cameraEntity = GetCameraEntity(scene);
-        ref var camera = ref scene.EntityManager.GetComponent<CameraComponent>(cameraEntity);
-
-        camera.Effect.Texture.Dispose();
-        camera.Effect.Dispose();
-    }
-
     public override void Begin(EcsScene scene, SpriteBatch spriteBatch, GameTime gameTime, ref State state)
     {
         Entity cameraEntity = GetCameraEntity(scene);
         ref var camera = ref scene.EntityManager.GetComponent<CameraComponent>(cameraEntity);
         ref var cameraCache = ref scene.EntityManager.GetComponent<CameraCacheComponent>(cameraEntity);
 
-        camera.Effect.View = cameraCache.ViewMatrix;
-        camera.Effect.Projection = cameraCache.ProjectionMatrix;
+        var effect = (BasicEffect)camera.Effect;
+
+        effect.View = cameraCache.ViewMatrix;
+        effect.Projection = cameraCache.ProjectionMatrix;
 
         state.OriginalRenderTargets = scene.Game.GraphicsDevice.GetRenderTargets();
         scene.Game.GraphicsDevice.SetRenderTarget(camera.RenderTarget);
+
+        scene.Game.GraphicsDevice.BlendFactor = camera.BlendFactor;
+        scene.Game.GraphicsDevice.BlendState = camera.BlendState;
+        scene.Game.GraphicsDevice.DepthStencilState = camera.DepthStencilState;
+        scene.Game.GraphicsDevice.RasterizerState = camera.RasterizerState;
+
+        state.Camera = ref camera;
     }
 
     public override void ProcessArchetypeChange(EcsScene scene, SpriteBatch spriteBatch, GameTime gameTime, Archetype archetype, ref State state)
@@ -72,22 +62,17 @@ public class Render3DSystem : EcsEntityDrawSystem<Render3DSystem.State>
 
     public override void DrawEntity(EcsScene scene, SpriteBatch spriteBatch, GameTime gameTime, Archetype archetype, int archetypeEntityIndex, ref State state)
     {
-        Entity cameraEntity = GetCameraEntity(scene);
-        ref var camera = ref scene.EntityManager.GetComponent<CameraComponent>(cameraEntity);
-
         Entity entity = archetype[archetypeEntityIndex];
         ref var model3D = ref state.Model3DSpan[archetypeEntityIndex];
         ref var worldTransform3D = ref Transform3DUtility.ResolveWorldTransform(scene, entity);
-        Matrix[][] boneSkinTransforms = PoseUtility.ResolveBoneSkinTransforms(scene, entity);
 
-        camera.Effect.World = worldTransform3D.Transform;
+        var effect = (BasicEffect)state.Camera.Effect;
+        effect.World = worldTransform3D.Transform;
 
         for (int meshInstanceIndex = 0; meshInstanceIndex < model3D.Model.MeshInstances.Length; meshInstanceIndex++)
         {
             MeshInstance meshInstance = model3D.Model.MeshInstances[meshInstanceIndex];
             Mesh mesh = model3D.Model.Meshes[meshInstance.MeshIndex];
-
-            camera.Effect.SetBoneTransforms(meshInstance.SkeletonIndex.HasValue ? boneSkinTransforms[meshInstance.SkeletonIndex.Value] : null);
 
             for (int primitiveIndex = 0; primitiveIndex < mesh.Primitives.Length; primitiveIndex++)
             {
@@ -95,10 +80,8 @@ public class Render3DSystem : EcsEntityDrawSystem<Render3DSystem.State>
 
                 scene.Game.GraphicsDevice.SetVertexBuffer(primitive.VertexBuffer);
                 scene.Game.GraphicsDevice.Indices = primitive.IndexBuffer;
-                scene.Game.GraphicsDevice.DepthStencilState = DepthStencilState.Default;
-                scene.Game.GraphicsDevice.RasterizerState = RasterizerState.CullClockwise;
 
-                foreach (EffectPass pass in camera.Effect.CurrentTechnique.Passes)
+                foreach (EffectPass pass in effect.CurrentTechnique.Passes)
                 {
                     pass.Apply();
 
