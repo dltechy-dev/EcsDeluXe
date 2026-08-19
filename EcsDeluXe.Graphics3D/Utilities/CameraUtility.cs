@@ -68,4 +68,17 @@ public static class CameraUtility
 
         return new(near, Vector3.Normalize(far - near));
     }
+
+    public static Vector3 Project(EcsScene scene, Entity cameraEntity, Matrix worldMatrix, Vector3 coordinates3D)
+    {
+        ref var cameraCache = ref scene.EntityManager.GetComponent<CameraCacheComponent>(cameraEntity);
+        ref Matrix viewMatrix = ref cameraCache.ViewMatrix;
+        ref Matrix projectionMatrix = ref cameraCache.ProjectionMatrix;
+
+        return scene.Game.GraphicsDevice.Viewport.Project(
+            coordinates3D,
+            projectionMatrix,
+            viewMatrix,
+            worldMatrix);
+    }
 }

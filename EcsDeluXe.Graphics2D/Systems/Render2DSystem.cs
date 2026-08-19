@@ -15,8 +15,6 @@ public sealed class Render2DSystem : EcsCustomDrawSystem
 {
     public override void Draw(EcsScene scene, SpriteBatch spriteBatch, GameTime gameTime)
     {
-        spriteBatch.Begin();
-
         ref var render2DLayers = ref scene.EntityManager.GetComponent<Render2DLayersComponent>(scene.EntityManager.RootEntity);
         for (int layerIndex = 0; layerIndex < render2DLayers.EntityLayers.Values.Count; layerIndex++)
         {
@@ -49,7 +47,5 @@ public sealed class Render2DSystem : EcsCustomDrawSystem
                 }
             }
         }
-
-        spriteBatch.End();
     }
 }
