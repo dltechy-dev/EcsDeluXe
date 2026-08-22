@@ -15,6 +15,10 @@ public abstract class EcsEntityDrawSystem : EcsEntityDrawSystem<EmptyState>
     {
     }
 
+    protected EcsEntityDrawSystem(in ComponentSignature requestedSignatureMask) : base(requestedSignatureMask)
+    {
+    }
+
     public override sealed void Begin(EcsScene scene, SpriteBatch spriteBatch, GameTime gameTime, ref EmptyState state)
     {
         Begin(scene, spriteBatch, gameTime);
@@ -50,10 +54,20 @@ public abstract class EcsEntityDrawSystem : EcsEntityDrawSystem<EmptyState>
     }
 }
 
-public abstract class EcsEntityDrawSystem<TState>(params ReadOnlySpan<Type> componentTypes) : EcsDrawSystem
+public abstract class EcsEntityDrawSystem<TState> : EcsDrawSystem
     where TState : struct, allows ref struct
 {
-    internal readonly ComponentSignature Signature = new(componentTypes);
+    internal readonly ComponentSignature Signature;
+
+    public EcsEntityDrawSystem(params ReadOnlySpan<Type> componentTypes)
+    {
+        Signature = new(componentTypes);
+    }
+
+    public EcsEntityDrawSystem(in ComponentSignature requestedSignatureMask)
+    {
+        Signature = requestedSignatureMask;
+    }
 
     public virtual void Begin(EcsScene scene, SpriteBatch spriteBatch, GameTime gameTime, ref TState state)
     {

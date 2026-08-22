@@ -38,6 +38,7 @@ public sealed class EntityManager
     private readonly List<Archetype> _archetypes;
 
     private readonly Dictionary<ComponentSignature, List<Archetype>> _archetypeCache;
+    private readonly Dictionary<(ComponentSignature, ComponentSignature), List<Archetype>> _archetypeWithExcludeCache;
     private readonly Dictionary<ComponentSignature, TimeSpan> _emptyArchetypeTimestamps;
 
     private readonly List<DeferredEntityActionEntry> _deferredEntityActions;
@@ -52,6 +53,7 @@ public sealed class EntityManager
         _archetypes = [];
 
         _archetypeCache = [];
+        _archetypeWithExcludeCache = [];
         _emptyArchetypeTimestamps = [];
 
         _deferredEntityActions = [];
@@ -76,6 +78,7 @@ public sealed class EntityManager
             _archetypes.Add(archetype);
 
             _archetypeCache.Clear();
+            _archetypeWithExcludeCache.Clear();
         }
         else
         {
@@ -117,9 +120,49 @@ public sealed class EntityManager
         return archetypes;
     }
 
+    public List<Archetype> GetArchetypes(in ComponentSignature requestedSignatureMask, in ComponentSignature excludedSignatureMask)
+    {
+        ref List<Archetype> cachedArchetypes = ref CollectionsMarshal.GetValueRefOrAddDefault(_archetypeWithExcludeCache, (requestedSignatureMask, excludedSignatureMask), out bool cachedExists);
+        if (cachedExists)
+        {
+            return cachedArchetypes;
+        }
+
+        List<Archetype> archetypes = [];
+        for (int archetypeIndex = 0; archetypeIndex < _archetypes.Count; archetypeIndex++)
+        {
+            Archetype archetype = _archetypes[archetypeIndex];
+            if (archetype.Signature.Contains(requestedSignatureMask) && archetype.Signature.Excludes(excludedSignatureMask))
+            {
+                archetypes.Add(archetype);
+            }
+        }
+
+        cachedArchetypes = archetypes;
+
+        return archetypes;
+    }
+
     public bool TryGetFirstArchetype(out Archetype archetype, params ReadOnlySpan<Type> componentTypes)
     {
         List<Archetype> archetypes = GetArchetypes(componentTypes);
+        return TryGetFirstArchetype(out archetype, archetypes);
+    }
+
+    public bool TryGetFirstArchetype(out Archetype archetype, in ComponentSignature requestedSignatureMask)
+    {
+        List<Archetype> archetypes = GetArchetypes(requestedSignatureMask);
+        return TryGetFirstArchetype(out archetype, archetypes);
+    }
+
+    public bool TryGetFirstArchetype(out Archetype archetype, in ComponentSignature requestedSignatureMask, in ComponentSignature excludedSignatureMask)
+    {
+        List<Archetype> archetypes = GetArchetypes(requestedSignatureMask, excludedSignatureMask);
+        return TryGetFirstArchetype(out archetype, archetypes);
+    }
+
+    private bool TryGetFirstArchetype(out Archetype archetype, List<Archetype> archetypes)
+    {
         for (int archetypeIndex = 0; archetypeIndex < archetypes.Count; archetypeIndex++)
         {
             archetype = archetypes[archetypeIndex];
@@ -135,7 +178,25 @@ public sealed class EntityManager
 
     public bool TryGetFirstEntity(out Entity entity, params ReadOnlySpan<Type> componentTypes)
     {
-        if (TryGetFirstArchetype(out Archetype archetype, componentTypes))
+        TryGetFirstArchetype(out Archetype archetype, componentTypes);
+        return TryGetFirstEntity(out entity, archetype);
+    }
+
+    public bool TryGetFirstEntity(out Entity entity, in ComponentSignature requestedSignatureMask)
+    {
+        TryGetFirstArchetype(out Archetype archetype, requestedSignatureMask);
+        return TryGetFirstEntity(out entity, archetype);
+    }
+
+    public bool TryGetFirstEntity(out Entity entity, in ComponentSignature requestedSignatureMask, in ComponentSignature excludedSignatureMask)
+    {
+        TryGetFirstArchetype(out Archetype archetype, requestedSignatureMask, excludedSignatureMask);
+        return TryGetFirstEntity(out entity, archetype);
+    }
+
+    private bool TryGetFirstEntity(out Entity entity, Archetype archetype)
+    {
+        if (archetype != null)
         {
             entity = archetype[0];
             return true;
@@ -389,6 +450,7 @@ public sealed class EntityManager
         _archetypes.Clear();
 
         _archetypeCache.Clear();
+        _archetypeWithExcludeCache.Clear();
         _emptyArchetypeTimestamps.Clear();
 
         _deferredEntityActions.Clear();
@@ -456,6 +518,7 @@ public sealed class EntityManager
         if (_deletedArchetypeSignatures.Count > 0)
         {
             _archetypeCache.Clear();
+            _archetypeWithExcludeCache.Clear();
         }
 
         for (int signatureIndex = 0; signatureIndex < _deletedArchetypeSignatures.Count; signatureIndex++)

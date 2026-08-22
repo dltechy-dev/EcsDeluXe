@@ -29,15 +29,7 @@ public readonly struct ComponentSignature : IEquatable<ComponentSignature>
         _blocks = blocks;
     }
 
-    internal ComponentSignature(int componentBitOffset)
-    {
-        int blockIndex = componentBitOffset / 64;
-        ulong bitMask = 1UL << (componentBitOffset % 64);
-
-        BlocksSpan[blockIndex] = bitMask;
-    }
-
-    internal ComponentSignature(params ReadOnlySpan<Type> componentTypes)
+    public ComponentSignature(params ReadOnlySpan<Type> componentTypes)
     {
         Span<ulong> blocks = BlocksSpan;
 
@@ -95,6 +87,22 @@ public readonly struct ComponentSignature : IEquatable<ComponentSignature>
         for (int blockIndex = 0; blockIndex < Blocks.BlockSize; blockIndex++)
         {
             if ((blocks[blockIndex] & otherBlocks[blockIndex]) != otherBlocks[blockIndex])
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    public bool Excludes(ComponentSignature other)
+    {
+        ReadOnlySpan<ulong> blocks = BlocksReadOnlySpan;
+        ReadOnlySpan<ulong> otherBlocks = other.BlocksReadOnlySpan;
+
+        for (int blockIndex = 0; blockIndex < Blocks.BlockSize; blockIndex++)
+        {
+            if ((blocks[blockIndex] & otherBlocks[blockIndex]) != 0UL)
             {
                 return false;
             }
