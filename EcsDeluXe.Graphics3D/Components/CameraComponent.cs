@@ -6,7 +6,8 @@ namespace EcsDeluXe.Graphics3D.Components;
 
 public struct CameraComponent() : IEcsComponent
 {
-    public Effect Effect;
+    public BasicEffect BasicEffect;
+    public SkinnedEffect SkinnedEffect;
     public RenderTarget2D RenderTarget;
 
     public Color BlendFactor;
