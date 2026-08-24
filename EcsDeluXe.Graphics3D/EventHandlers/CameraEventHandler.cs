@@ -9,33 +9,34 @@ public sealed class CameraEventHandler
 {
     public static void Initialize(EcsScene scene)
     {
-        scene.EventManager.AddEventHandler<EntityCreateEvent>(ProcessEntityCreateEvent);
-        scene.EventManager.AddEventHandler<ComponentsAddEvent>(ProcessAddCameraCacheEvent);
-        scene.EventManager.AddEventHandler<ComponentsRemoveEvent>(ProcessRemoveCameraCacheEvent);
+        scene.EventManager.AddEventHandler<EntityCreateEvent>(null, ProcessEntityCreateEvent);
     }
 
-    private static void ProcessEntityCreateEvent(EcsScene scene, Entity senderEntity, EntityCreateEvent eventData)
+    private static void ProcessEntityCreateEvent(EcsScene scene, Entity targetEntity, EntityCreateEvent eventData)
     {
-        ProcessAddCameraCacheEvent(scene, senderEntity, new ComponentsAddEvent(eventData.CreatedEntitySignature));
+        scene.EventManager.AddEventHandler<ComponentsAddEvent>(eventData.CreatedEntity, ProcessAddCameraCacheEvent);
+        scene.EventManager.AddEventHandler<ComponentsRemoveEvent>(eventData.CreatedEntity, ProcessRemoveCameraCacheEvent);
+
+        ProcessAddCameraCacheEvent(scene, eventData.CreatedEntity, new ComponentsAddEvent(eventData.CreatedEntitySignature));
     }
 
-    private static void ProcessAddCameraCacheEvent(EcsScene scene, Entity senderEntity, ComponentsAddEvent eventData)
+    private static void ProcessAddCameraCacheEvent(EcsScene scene, Entity targetEntity, ComponentsAddEvent eventData)
     {
         if (!eventData.AddedComponentsSignature.Contains<CameraComponent>())
         {
             return;
         }
 
-        scene.EntityManager.AddComponentsImmediate(senderEntity, typeof(CameraCacheComponent));
+        scene.EntityManager.AddComponentsImmediate(targetEntity, typeof(CameraCacheComponent));
     }
 
-    private static void ProcessRemoveCameraCacheEvent(EcsScene scene, Entity senderEntity, ComponentsRemoveEvent eventData)
+    private static void ProcessRemoveCameraCacheEvent(EcsScene scene, Entity targetEntity, ComponentsRemoveEvent eventData)
     {
         if (!eventData.RemovedComponentsSignature.Contains<CameraComponent>())
         {
             return;
         }
 
-        scene.EntityManager.RemoveComponentsImmediate(senderEntity, typeof(CameraCacheComponent));
+        scene.EntityManager.RemoveComponentsImmediate(targetEntity, typeof(CameraCacheComponent));
     }
 }

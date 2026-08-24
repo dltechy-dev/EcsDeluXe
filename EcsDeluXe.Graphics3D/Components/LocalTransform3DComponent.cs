@@ -40,7 +40,7 @@ public struct LocalTransform3DComponent() : IEcsComponent
         }
     }
 
-    private Quaternion _rotation;
+    private Quaternion _rotation = Quaternion.Identity;
     public Quaternion Rotation
     {
         get => _rotation;

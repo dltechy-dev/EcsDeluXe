@@ -13,9 +13,9 @@ public static class Transform2DUtility
 {
     public static void Initialize(EcsScene scene)
     {
-        Render2DLayersUtility.Initialize(scene);
-
         Hierarchy2DEventHandler.Initialize(scene);
+
+        Render2DLayersUtility.Initialize(scene);
     }
 
     public static void SetParent(EcsScene scene, Entity entity, Entity parentEntity)

@@ -10,16 +10,16 @@ public sealed class PoseEventHandler
 {
     public static void Initialize(EcsScene scene)
     {
-        scene.EventManager.AddEventHandler<EntityCreateEvent>(ProcessEntityCreateEvent);
+        scene.EventManager.AddEventHandler<EntityCreateEvent>(null, ProcessEntityCreateEvent);
     }
 
-    private static void ProcessEntityCreateEvent(EcsScene scene, Entity senderEntity, EntityCreateEvent eventData)
+    private static void ProcessEntityCreateEvent(EcsScene scene, Entity targetEntity, EntityCreateEvent eventData)
     {
         if (!eventData.CreatedEntitySignature.Contains<PoseComponent>())
         {
             return;
         }
 
-        PoseUtility.InitializePose(scene, senderEntity);
+        PoseUtility.InitializePose(scene, eventData.CreatedEntity);
     }
 }

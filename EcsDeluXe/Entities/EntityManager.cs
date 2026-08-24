@@ -247,7 +247,7 @@ public sealed class EntityManager
 
         initializeEntityAction?.Invoke(_scene, entity);
 
-        _scene.EventManager.TriggerEvent(entity, new EntityCreateEvent(signature));
+        _scene.EventManager.TriggerEvent(null, new EntityCreateEvent(entity, signature));
 
         return entity;
     }
@@ -442,6 +442,8 @@ public sealed class EntityManager
         {
             DeleteArchetype(sourceArchetype.Signature);
         }
+
+        _scene.EventManager.RemoveEventHandlers(entity);
     }
 
     public void UnloadAll()
