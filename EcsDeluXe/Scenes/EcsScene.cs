@@ -81,7 +81,7 @@ public abstract class EcsScene
     {
         TotalGameTime = gameTime.TotalGameTime;
 
-        SystemManager.Update(this, gameTime);
+        SystemManager.Update(gameTime);
 
         EntityManager.MonitorEmptyArchetypes();
     }
@@ -90,6 +90,6 @@ public abstract class EcsScene
     {
         TotalGameTime = gameTime.TotalGameTime;
 
-        SystemManager.Draw(this, spriteBatch, gameTime);
+        SystemManager.Draw(spriteBatch, gameTime);
     }
 }

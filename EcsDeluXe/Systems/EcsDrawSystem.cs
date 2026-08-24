@@ -14,5 +14,5 @@ public abstract class EcsDrawSystem : IEcsSystem
     {
     }
 
-    internal abstract void Execute(EcsScene scene, SpriteBatch spriteBatch, GameTime gameTime);
+    public abstract void Draw(EcsScene scene, SpriteBatch spriteBatch, GameTime gameTime);
 }

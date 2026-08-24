@@ -6,7 +6,7 @@ using Microsoft.Xna.Framework.Input;
 
 namespace EcsDeluXe.Input.Systems;
 
-public sealed class GamePadInputSystem : EcsCustomUpdateSystem
+public sealed class GamePadInputSystem : EcsUpdateSystem
 {
     public override void Update(EcsScene scene, GameTime gameTime)
     {

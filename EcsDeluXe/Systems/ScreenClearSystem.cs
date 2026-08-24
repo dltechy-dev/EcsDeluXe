@@ -4,7 +4,7 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace EcsDeluXe.Systems;
 
-public sealed class ScreenClearSystem(Color screenColor) : EcsCustomDrawSystem
+public sealed class ScreenClearSystem(Color screenColor) : EcsDrawSystem
 {
     private readonly Color _screenColor = screenColor;
 

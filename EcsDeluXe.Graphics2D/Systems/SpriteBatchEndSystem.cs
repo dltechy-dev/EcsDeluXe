@@ -5,7 +5,7 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace EcsDeluXe.Graphics2D.Systems;
 
-public sealed class SpriteBatchEndSystem : EcsCustomDrawSystem
+public sealed class SpriteBatchEndSystem : EcsDrawSystem
 {
     public override void Draw(EcsScene scene, SpriteBatch spriteBatch, GameTime gameTime)
     {

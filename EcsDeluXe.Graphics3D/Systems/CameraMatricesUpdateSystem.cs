@@ -6,7 +6,7 @@ using Microsoft.Xna.Framework;
 
 namespace EcsDeluXe.Graphics3D.Systems;
 
-public class CameraMatricesUpdateSystem : EcsCustomUpdateSystem
+public class CameraMatricesUpdateSystem : EcsUpdateSystem
 {
     protected Entity _cameraEntity;
 

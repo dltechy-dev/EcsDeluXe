@@ -11,7 +11,7 @@ using System.Runtime.InteropServices;
 
 namespace EcsDeluXe.Graphics2D.Systems;
 
-public sealed class Render2DSystem : EcsCustomDrawSystem
+public sealed class Render2DSystem : EcsDrawSystem
 {
     public override void Draw(EcsScene scene, SpriteBatch spriteBatch, GameTime gameTime)
     {

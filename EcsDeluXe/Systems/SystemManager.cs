@@ -297,21 +297,21 @@ public sealed class SystemManager(EcsScene scene)
         _deferredSystemActions.Clear();
     }
 
-    public void Update(EcsScene scene, GameTime gameTime)
+    public void Update(GameTime gameTime)
     {
         for (int systemIndex = 0; systemIndex < _updateSystems.Count; systemIndex++)
         {
             var system = (EcsUpdateSystem)_updateSystems[systemIndex].System;
-            system.Execute(scene, gameTime);
+            system.Update(scene, gameTime);
         }
     }
 
-    public void Draw(EcsScene scene, SpriteBatch spriteBatch, GameTime gameTime)
+    public void Draw(SpriteBatch spriteBatch, GameTime gameTime)
     {
         for (int systemIndex = 0; systemIndex < _drawSystems.Count; systemIndex++)
         {
             var system = (EcsDrawSystem)_drawSystems[systemIndex].System;
-            system.Execute(scene, spriteBatch, gameTime);
+            system.Draw(scene, spriteBatch, gameTime);
         }
     }
 }

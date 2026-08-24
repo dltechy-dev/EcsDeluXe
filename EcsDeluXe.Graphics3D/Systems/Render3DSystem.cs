@@ -13,7 +13,7 @@ using System.Collections.Generic;
 
 namespace EcsDeluXe.Graphics3D.Systems;
 
-public class Render3DSystem : EcsCustomDrawSystem
+public class Render3DSystem : EcsDrawSystem
 {
     private readonly ComponentSignature _basicRequestedSignatureMask = new(typeof(Model3DComponent), typeof(LocalTransform3DComponent));
     private readonly ComponentSignature _basicExcludedSignatureMask = new(typeof(PoseComponent));

@@ -13,5 +13,5 @@ public abstract class EcsUpdateSystem : IEcsSystem
     {
     }
 
-    internal abstract void Execute(EcsScene scene, GameTime gameTime);
+    public abstract void Update(EcsScene scene, GameTime gameTime);
 }

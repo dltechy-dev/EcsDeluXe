@@ -6,7 +6,7 @@ using Microsoft.Xna.Framework;
 
 namespace EcsDeluXe.Graphics3D.Systems;
 
-public sealed class MainCameraMatricesUpdateSystem : EcsCustomUpdateSystem
+public sealed class MainCameraMatricesUpdateSystem : EcsUpdateSystem
 {
     public override void Update(EcsScene scene, GameTime gameTime)
     {
