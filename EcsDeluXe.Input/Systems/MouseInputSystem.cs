@@ -15,7 +15,26 @@ public sealed class MouseInputSystem : EcsUpdateSystem
         mouseInput.PreviousMouseState = mouseInput.MouseState;
         mouseInput.PreviousMouseDelta = mouseInput.MouseDelta;
 
-        mouseInput.MouseState = Mouse.GetState();
+        if (scene.Game.IsActive)
+        {
+            mouseInput.MouseState = Mouse.GetState();
+        }
+        else
+        {
+            MouseState tempMouseState = Mouse.GetState();
+
+            mouseInput.MouseState = new(
+                tempMouseState.X,
+                tempMouseState.Y,
+                mouseInput.MouseState.ScrollWheelValue,
+                mouseInput.MouseState.LeftButton,
+                mouseInput.MouseState.MiddleButton,
+                mouseInput.MouseState.RightButton,
+                mouseInput.MouseState.XButton1,
+                mouseInput.MouseState.XButton2,
+                mouseInput.MouseState.HorizontalScrollWheelValue);
+        }
+
         mouseInput.MouseDelta = (mouseInput.MouseState.Position - mouseInput.PreviousMouseState.Position).ToVector2();
     }
 }

@@ -14,6 +14,11 @@ public sealed class KeyboardInputSystem : EcsUpdateSystem
 
         keyboardInput.PreviousKeyboardState = keyboardInput.KeyboardState;
 
+        if (!scene.Game.IsActive)
+        {
+            return;
+        }
+
         keyboardInput.KeyboardState = Keyboard.GetState();
     }
 }
