@@ -14,8 +14,9 @@ public struct LocalTransform3DComponent() : IEcsComponent
         Position = 0x01,
         Rotation = 0x02,
         Scale = 0x04,
+        Origin = 0x08,
 
-        All = 0x07,
+        All = 0x0F,
     }
 
     private Vector3 _position;
@@ -26,6 +27,17 @@ public struct LocalTransform3DComponent() : IEcsComponent
         {
             _position = value;
             DirtyState |= TransformDirtyStates.Position;
+        }
+    }
+
+    private Vector3 _origin;
+    public Vector3 Origin
+    {
+        get => _origin;
+        set
+        {
+            _origin = value;
+            DirtyState |= TransformDirtyStates.Origin;
         }
     }
 

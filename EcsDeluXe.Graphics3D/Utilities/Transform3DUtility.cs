@@ -169,7 +169,7 @@ public static class Transform3DUtility
             ref var hierarchy3D = ref scene.EntityManager.GetComponent<Hierarchy3DComponent>(entity);
             ref var parentWorldTransform3D = ref scene.EntityManager.GetComponent<WorldTransform3DComponent>(hierarchy3D.Parent);
 
-            worldTransform3D.Position = localTransform3D.Position * parentWorldTransform3D.Scale;
+            worldTransform3D.Position = (localTransform3D.Position - parentWorldTransform3D.Origin) * parentWorldTransform3D.Scale;
             worldTransform3D.Position = Vector3.Transform(worldTransform3D.Position, parentWorldTransform3D.Rotation);
             worldTransform3D.Position += parentWorldTransform3D.Position;
 
@@ -180,6 +180,10 @@ public static class Transform3DUtility
             if ((localTransform3D.DirtyState & LocalTransform3DComponent.TransformDirtyStates.Scale) != 0)
             {
                 worldTransform3D.Scale = parentWorldTransform3D.Scale * localTransform3D.Scale;
+            }
+            if ((localTransform3D.DirtyState & LocalTransform3DComponent.TransformDirtyStates.Origin) != 0)
+            {
+                worldTransform3D.Origin = localTransform3D.Origin;
             }
         }
         else
@@ -196,9 +200,14 @@ public static class Transform3DUtility
             {
                 worldTransform3D.Scale = localTransform3D.Scale;
             }
+            if ((localTransform3D.DirtyState & LocalTransform3DComponent.TransformDirtyStates.Origin) != 0)
+            {
+                worldTransform3D.Origin = localTransform3D.Origin;
+            }
         }
 
         worldTransform3D.Transform =
+            Matrix.CreateTranslation(-worldTransform3D.Origin) *
             Matrix.CreateScale(worldTransform3D.Scale) *
             Matrix.CreateFromQuaternion(worldTransform3D.Rotation) *
             Matrix.CreateTranslation(worldTransform3D.Position);
