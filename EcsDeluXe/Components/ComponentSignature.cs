@@ -1,5 +1,4 @@
-﻿using EcsDeluXe.SignatureBlocks;
-using System;
+﻿using System;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
@@ -9,22 +8,22 @@ public readonly struct ComponentSignature : IEquatable<ComponentSignature>
 {
     public static ComponentSignature Empty { get; } = new();
 
-    private readonly Blocks _blocks;
+    private readonly SignatureBlocks _blocks;
 
     private Span<ulong> BlocksSpan => GetBlocksSpan(ref Unsafe.AsRef(in _blocks));
     private ReadOnlySpan<ulong> BlocksReadOnlySpan => GetBlocksReadOnlySpan(ref Unsafe.AsRef(in _blocks));
 
-    private static Span<ulong> GetBlocksSpan(ref Blocks blocks)
+    private static Span<ulong> GetBlocksSpan(ref SignatureBlocks blocks)
     {
-        return MemoryMarshal.CreateSpan(ref Unsafe.As<Blocks, ulong>(ref blocks), Blocks.BlockSize);
+        return MemoryMarshal.CreateSpan(ref Unsafe.As<SignatureBlocks, ulong>(ref blocks), SignatureBlocks.BlockSize);
     }
 
-    private static ReadOnlySpan<ulong> GetBlocksReadOnlySpan(ref Blocks blocks)
+    private static ReadOnlySpan<ulong> GetBlocksReadOnlySpan(ref SignatureBlocks blocks)
     {
-        return MemoryMarshal.CreateReadOnlySpan(ref Unsafe.As<Blocks, ulong>(ref blocks), Blocks.BlockSize);
+        return MemoryMarshal.CreateReadOnlySpan(ref Unsafe.As<SignatureBlocks, ulong>(ref blocks), SignatureBlocks.BlockSize);
     }
 
-    private ComponentSignature(Blocks blocks)
+    private ComponentSignature(SignatureBlocks blocks)
     {
         _blocks = blocks;
     }
@@ -84,7 +83,7 @@ public readonly struct ComponentSignature : IEquatable<ComponentSignature>
         ReadOnlySpan<ulong> blocks = BlocksReadOnlySpan;
         ReadOnlySpan<ulong> otherBlocks = other.BlocksReadOnlySpan;
 
-        for (int blockIndex = 0; blockIndex < Blocks.BlockSize; blockIndex++)
+        for (int blockIndex = 0; blockIndex < SignatureBlocks.BlockSize; blockIndex++)
         {
             if ((blocks[blockIndex] & otherBlocks[blockIndex]) != otherBlocks[blockIndex])
             {
@@ -100,7 +99,7 @@ public readonly struct ComponentSignature : IEquatable<ComponentSignature>
         ReadOnlySpan<ulong> blocks = BlocksReadOnlySpan;
         ReadOnlySpan<ulong> otherBlocks = other.BlocksReadOnlySpan;
 
-        for (int blockIndex = 0; blockIndex < Blocks.BlockSize; blockIndex++)
+        for (int blockIndex = 0; blockIndex < SignatureBlocks.BlockSize; blockIndex++)
         {
             if ((blocks[blockIndex] & otherBlocks[blockIndex]) != 0UL)
             {
@@ -116,10 +115,10 @@ public readonly struct ComponentSignature : IEquatable<ComponentSignature>
         ReadOnlySpan<ulong> aBlocks = a.BlocksReadOnlySpan;
         ReadOnlySpan<ulong> bBlocks = b.BlocksReadOnlySpan;
 
-        Blocks blocks = default;
+        SignatureBlocks blocks = default;
         Span<ulong> blocksSpan = GetBlocksSpan(ref blocks);
 
-        for (int blockIndex = 0; blockIndex < Blocks.BlockSize; blockIndex++)
+        for (int blockIndex = 0; blockIndex < SignatureBlocks.BlockSize; blockIndex++)
         {
             blocksSpan[blockIndex] = aBlocks[blockIndex] | bBlocks[blockIndex];
         }
@@ -132,10 +131,10 @@ public readonly struct ComponentSignature : IEquatable<ComponentSignature>
         ReadOnlySpan<ulong> aBlocks = a.BlocksReadOnlySpan;
         ReadOnlySpan<ulong> bBlocks = b.BlocksReadOnlySpan;
 
-        Blocks blocks = default;
+        SignatureBlocks blocks = default;
         Span<ulong> blocksSpan = GetBlocksSpan(ref blocks);
 
-        for (int blockIndex = 0; blockIndex < Blocks.BlockSize; blockIndex++)
+        for (int blockIndex = 0; blockIndex < SignatureBlocks.BlockSize; blockIndex++)
         {
             blocksSpan[blockIndex] = aBlocks[blockIndex] & bBlocks[blockIndex];
         }
@@ -147,10 +146,10 @@ public readonly struct ComponentSignature : IEquatable<ComponentSignature>
     {
         ReadOnlySpan<ulong> aBlocks = a.BlocksReadOnlySpan;
 
-        Blocks blocks = default;
+        SignatureBlocks blocks = default;
         Span<ulong> blocksSpan = GetBlocksSpan(ref blocks);
 
-        for (int blockIndex = 0; blockIndex < Blocks.BlockSize; blockIndex++)
+        for (int blockIndex = 0; blockIndex < SignatureBlocks.BlockSize; blockIndex++)
         {
             blocksSpan[blockIndex] = ~aBlocks[blockIndex];
         }
@@ -163,7 +162,7 @@ public readonly struct ComponentSignature : IEquatable<ComponentSignature>
         ReadOnlySpan<ulong> aBlocks = a.BlocksReadOnlySpan;
         ReadOnlySpan<ulong> bBlocks = b.BlocksReadOnlySpan;
 
-        for (int blockIndex = 0; blockIndex < Blocks.BlockSize; blockIndex++)
+        for (int blockIndex = 0; blockIndex < SignatureBlocks.BlockSize; blockIndex++)
         {
             if (aBlocks[blockIndex] != bBlocks[blockIndex])
             {
@@ -195,7 +194,7 @@ public readonly struct ComponentSignature : IEquatable<ComponentSignature>
 
         ReadOnlySpan<ulong> blocks = BlocksReadOnlySpan;
 
-        for (int blockIndex = 0; blockIndex < Blocks.BlockSize; blockIndex++)
+        for (int blockIndex = 0; blockIndex < SignatureBlocks.BlockSize; blockIndex++)
         {
             hashCode.Add(blocks[blockIndex]);
         }

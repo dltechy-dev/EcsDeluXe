@@ -1,9 +1,9 @@
 ﻿using System.Runtime.CompilerServices;
 
-namespace EcsDeluXe.SignatureBlocks;
+namespace EcsDeluXe.Components;
 
 [InlineArray(16)]
-public struct Blocks
+public struct SignatureBlocks
 {
     public static readonly int BlockSize = 16;
 
